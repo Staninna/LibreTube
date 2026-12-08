@@ -346,7 +346,7 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
 
     private fun toggleDownload(download: DownloadWithItems): Boolean {
         val ids = download.downloadItems
-            .filter { item -> item.path.fileSize() < item.downloadSize }
+            .filter { item -> runCatching { item.path.fileSize() }.getOrDefault(0L) < item.downloadSize }
             .map { item -> item.id }
 
         if (!serviceConnection.isBound) {

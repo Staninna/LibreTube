@@ -77,10 +77,12 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.Executors
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.div
 import kotlin.io.path.fileSize
+import kotlin.io.path.notExists
 
 /**
  * Download service with custom implementation of downloading using [HttpURLConnection].
@@ -292,6 +294,12 @@ class DownloadService : LifecycleService() {
         val notificationBuilder = getNotificationBuilder(item)
         setResumeNotification(notificationBuilder, item)
 
+        // the file is gone after a backup restore (media is excluded): start it again from zero
+        if (item.path.notExists()) {
+            item.path.parent.createDirectories()
+            item.path.createFile()
+        }
+
         val sink = item.path.sink(StandardOpenOption.APPEND).buffer()
         var totalRead = item.path.fileSize()
         var numberOfTries = 0
@@ -359,7 +367,7 @@ class DownloadService : LifecycleService() {
             if (downloadQueue[id]) continue
 
             val dbItem = Database.downloadDao().findDownloadItemById(id)
-            if (dbItem != null && (dbItem.downloadSize <= 0L || dbItem.path.fileSize() < dbItem.downloadSize)) {
+            if (dbItem != null && !dbItem.isFinished) {
                 resume(id)
                 return
             }

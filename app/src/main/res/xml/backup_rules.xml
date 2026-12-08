@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup rules for Android 11 and lower. Keep in sync with data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="external" path="video/" />
+    <exclude domain="external" path="audio/" />
+    <exclude domain="file" path="video/" />
+    <exclude domain="file" path="audio/" />
+</full-backup-content>
