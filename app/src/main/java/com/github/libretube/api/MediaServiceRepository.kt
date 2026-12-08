@@ -43,7 +43,7 @@ interface MediaServiceRepository {
 
     companion object {
         val instance: MediaServiceRepository
-            get() =  NewPipeMediaServiceRepository()
+            get() = NoShortsMediaServiceRepository(NewPipeMediaServiceRepository())
     }
 }
 

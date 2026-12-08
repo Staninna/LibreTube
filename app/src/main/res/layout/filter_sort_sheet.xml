@@ -53,6 +53,7 @@
                     <com.google.android.material.chip.Chip
                         android:id="@+id/filter_shorts"
                         style="@style/ElevatedFilterChip"
+                        android:visibility="gone"
                         android:layout_marginHorizontal="0dp"
                         android:checked="true"
                         android:text="@string/yt_shorts" />

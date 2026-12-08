@@ -95,14 +95,11 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
         if (lastFeedCheckMillis == 0L || videoFeed.none { it.uploaded > lastFeedCheckMillis }) return true
 
         val channelsToIgnore = PreferenceHelper.getIgnorableNotificationChannels()
-        val enableShortsNotification =
-            PreferenceHelper.getBoolean(PreferenceKeys.SHORTS_NOTIFICATIONS, false)
-
         val channelGroups = videoFeed.asSequence()
             // filter the new videos until the last seen video in the feed
             .filter { it.uploaded > lastFeedCheckMillis }
-            // don't show notifications for shorts videos if not enabled
-            .filter { enableShortsNotification || !it.isShort }
+            // never notify about shorts
+            .filter { !it.isShort }
             // hide for notifications unsubscribed channels
             .filter { it.uploaderUrl!!.toID() !in channelsToIgnore }
             // group the new streams by the uploader

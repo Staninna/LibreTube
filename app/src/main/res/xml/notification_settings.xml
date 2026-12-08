@@ -11,13 +11,6 @@
             app:key="notification_toggle"
             app:title="@string/notify_new_streams" />
 
-        <SwitchPreferenceCompat
-            android:dependency="notification_toggle"
-            android:icon="@drawable/ic_video"
-            app:defaultValue="false"
-            app:key="shorts_notifications"
-            app:title="@string/shorts_notifications" />
-
         <ListPreference
             android:dependency="notification_toggle"
             android:icon="@drawable/ic_time"
