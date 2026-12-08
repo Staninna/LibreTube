@@ -97,8 +97,11 @@ class LocalFeedRepository : FeedRepository {
 
         val totalExtractionCount = AtomicInteger()
         val channelExtractionCount = AtomicInteger()
+        // show what is already stored right away, the refresh fills in the rest as it goes
+        val storedFeed = DatabaseHolder.Database.feedDao().getAll().map(SubscriptionsFeedItem::toStreamItem)
         withContext(Dispatchers.Main) {
-            onProgressUpdate(FeedProgress(0, channelIds.size))
+            // an empty list would show the "no videos" screen instead of the loading spinner
+            onProgressUpdate(FeedProgress(0, channelIds.size, storedFeed.ifEmpty { null }))
         }
 
         for (channelIdChunk in channelIds.chunked(CHANNEL_CHUNK_SIZE)) {
@@ -128,8 +131,15 @@ class LocalFeedRepository : FeedRepository {
 
             // update subscriptions channels in case they've changed (e.g. different avatar or name)
             SubscriptionHelper.submitSubscriptionChannelInfosChanged(channels.filterNotNull())
-            DatabaseHolder.Database.feedDao()
-                .insertAll(collectedFeedItems.flatten().map(StreamItem::toFeedItem))
+            val newItems = collectedFeedItems.flatten()
+            DatabaseHolder.Database.feedDao().insertAll(newItems.map(StreamItem::toFeedItem))
+
+            if (newItems.isNotEmpty()) {
+                val feed = DatabaseHolder.Database.feedDao().getAll().map(SubscriptionsFeedItem::toStreamItem)
+                withContext(Dispatchers.Main) {
+                    onProgressUpdate(FeedProgress(totalExtractionCount.get(), channelIds.size, feed))
+                }
+            }
         }
     }
 

@@ -35,6 +35,7 @@ class SubscriptionsViewModel : ViewModel() {
             val videoFeed = try {
                 SubscriptionHelper.getFeed(refresh) { feedProgress ->
                     this@SubscriptionsViewModel.feedProgress.postValue(feedProgress)
+                    feedProgress.feed?.let { this@SubscriptionsViewModel.videoFeed.postValue(it) }
                 }
             } catch (e: Exception) {
                 context.toastFromMainDispatcher(R.string.server_error)

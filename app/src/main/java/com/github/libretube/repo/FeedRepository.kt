@@ -5,7 +5,9 @@ import com.github.libretube.db.obj.SubscriptionsFeedItem
 
 data class FeedProgress(
     val currentProgress: Int,
-    val total: Int
+    val total: Int,
+    /** The feed as far as it is loaded, set whenever new videos came in during a refresh. */
+    val feed: List<StreamItem>? = null
 )
 
 sealed class FeedRefresh {

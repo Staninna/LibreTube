@@ -108,8 +108,11 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         var alreadyShowedFeedOnce = false
         viewModel.videoFeed.observe(viewLifecycleOwner) { feed ->
             if (feed != null) {
+                // the feed updates while it refreshes: only follow new videos to the top when the
+                // user is still at the top, never pull them away from what they are watching
+                val atTop = !binding.subFeed.canScrollVertically(-1)
                 lifecycleScope.launch {
-                    showFeed(!alreadyShowedFeedOnce)
+                    showFeed(!alreadyShowedFeedOnce, scrollToTop = atTop)
                 }
                 alreadyShowedFeedOnce = true
             }
@@ -338,7 +341,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         else -> this
     }
 
-    private suspend fun showFeed(restoreScrollState: Boolean = true) {
+    private suspend fun showFeed(restoreScrollState: Boolean = true, scrollToTop: Boolean = true) {
         val binding = _binding ?: return
         val videoFeed = viewModel.videoFeed.value ?: return
 
@@ -379,7 +382,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
             if (restoreScrollState) {
                 // manually restore the previous feed state
                 binding.subFeed.layoutManager?.onRestoreInstanceState(viewModel.subFeedRecyclerViewState)
-            } else {
+            } else if (scrollToTop) {
                 binding.subFeed.scrollToPosition(0)
             }
         }
