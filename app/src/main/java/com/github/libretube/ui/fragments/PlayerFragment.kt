@@ -33,7 +33,9 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.os.postDelayed
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -893,12 +895,29 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
      * Shrink the player to the mini player, leaving fullscreen first if needed
      */
     override fun minimize() {
-        if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
+        if (commonPlayerViewModel.isFullscreen.value == true) {
+            unsetFullscreen()
+            // wait until the navigation bar is back, or the mini player is laid out
+            // without it and ends up over the bottom navigation
+            minimizeOnceNavigationBarIsVisible()
+            return
+        }
 
         binding.playerMotionLayout.setTransitionDuration(250)
         binding.playerMotionLayout.transitionToEnd()
         baseActivity.minimizePlayerContainerLayout()
         baseActivity.requestOrientationChange()
+    }
+
+    private fun minimizeOnceNavigationBarIsVisible(framesLeft: Int = 60) {
+        binding.root.postOnAnimation {
+            if (_binding == null) return@postOnAnimation
+
+            val insets = ViewCompat.getRootWindowInsets(binding.root)
+            val barVisible = insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) == true
+            if (barVisible || framesLeft == 0) minimize()
+            else minimizeOnceNavigationBarIsVisible(framesLeft - 1)
+        }
     }
 
     private fun openOrCloseFullscreenDialog(open: Boolean) {
