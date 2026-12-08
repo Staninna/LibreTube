@@ -185,7 +185,10 @@ class CustomExoPlayerView(
                 if (!isFullscreen()) playerCallback.toggleFullscreen()
             },
             onSwipeDownCompleted = {
-                if (isFullscreen()) playerCallback.toggleFullscreen()
+                if (isFullscreen()) {
+                    if (PlayerHelper.fullscreenSwipeMinimize) playerCallback.minimize()
+                    else playerCallback.toggleFullscreen()
+                }
             }
         )
     }

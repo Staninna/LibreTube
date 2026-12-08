@@ -391,6 +391,8 @@
     <string name="play_automatically">Play automatically</string>
     <string name="play_automatically_summary">Start playing video automatically when selecting</string>
     <string name="fullscreen_gestures">Enter/exit fullscreen gestures</string>
+    <string name="fullscreen_swipe_minimize">Swipe down to mini player</string>
+    <string name="fullscreen_swipe_minimize_summary">Swiping down in fullscreen goes straight to the mini player</string>
     <string name="go_to_video">Go to video</string>
     <string name="duration">Duration</string>
     <string name="duration_reversed">Duration (reversed)</string>

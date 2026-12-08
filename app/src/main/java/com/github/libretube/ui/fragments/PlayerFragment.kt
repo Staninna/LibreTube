@@ -511,12 +511,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
-                else {
-                    binding.playerMotionLayout.setTransitionDuration(250)
-                    binding.playerMotionLayout.transitionToEnd()
-                    baseActivity.minimizePlayerContainerLayout()
-                    baseActivity.requestOrientationChange()
-                }
+                else minimize()
             }
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
@@ -892,6 +887,18 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             // exit fullscreen mode
             unsetFullscreen()
         }
+    }
+
+    /**
+     * Shrink the player to the mini player, leaving fullscreen first if needed
+     */
+    override fun minimize() {
+        if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
+
+        binding.playerMotionLayout.setTransitionDuration(250)
+        binding.playerMotionLayout.transitionToEnd()
+        baseActivity.minimizePlayerContainerLayout()
+        baseActivity.requestOrientationChange()
     }
 
     private fun openOrCloseFullscreenDialog(open: Boolean) {

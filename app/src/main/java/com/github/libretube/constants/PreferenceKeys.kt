@@ -71,6 +71,7 @@ object PreferenceKeys {
     const val AUTO_FULLSCREEN_SHORTS = "auto_fullscreen_shorts"
     const val PLAY_AUTOMATICALLY = "play_automatically"
     const val FULLSCREEN_GESTURES = "fullscreen_gestures"
+    const val FULLSCREEN_SWIPE_MINIMIZE = "fullscreen_swipe_minimize"
     const val SHOW_TIME_LEFT = "show_time_left"
     const val REPEAT_MODE = "repeat_mode"
 

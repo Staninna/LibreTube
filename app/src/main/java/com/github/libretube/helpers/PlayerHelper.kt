@@ -286,6 +286,12 @@ object PlayerHelper {
     val fullscreenGesturesEnabled: Boolean
         get() = PreferenceHelper.getBoolean(
             PreferenceKeys.FULLSCREEN_GESTURES,
+            true
+        )
+
+    val fullscreenSwipeMinimize: Boolean
+        get() = PreferenceHelper.getBoolean(
+            PreferenceKeys.FULLSCREEN_SWIPE_MINIMIZE,
             false
         )
 
