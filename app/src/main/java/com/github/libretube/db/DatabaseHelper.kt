@@ -4,6 +4,7 @@ import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.db.DatabaseHolder.Database
 import com.github.libretube.db.obj.SearchHistoryItem
 import com.github.libretube.enums.ContentFilter
+import com.github.libretube.enums.SyncServerType
 import com.github.libretube.extensions.toID
 import com.github.libretube.repo.LocalUserDataRepository.Companion.ABSOLUTE_WATCHED_THRESHOLD
 import com.github.libretube.repo.LocalUserDataRepository.Companion.RELATIVE_WATCHED_THRESHOLD
@@ -21,10 +22,20 @@ object DatabaseHelper {
         Database.searchHistoryDao().deleteAllExceptLatest(MAX_SEARCH_HISTORY_SIZE)
     }
 
-    suspend fun getWatchPosition(videoId: String) = runCatching {
-        UserDataRepositoryHelper.userDataRepository
-            .getFromWatchHistory(videoId)
-    }.getOrNull()?.metadata?.positionMillis
+    suspend fun getWatchPosition(videoId: String): Long? {
+        // positions that are stored on this device are read directly, because the watch history
+        // only knows about the position of videos that are also in the watch history
+        if (UserDataRepositoryHelper.syncServerType != SyncServerType.LIBRETUBE) {
+            return runCatching {
+                Database.watchPositionDao().findById(videoId)
+            }.getOrNull()?.position
+        }
+
+        return runCatching {
+            UserDataRepositoryHelper.userDataRepository
+                .getFromWatchHistory(videoId)
+        }.getOrNull()?.metadata?.positionMillis
+    }
 
     suspend fun isVideoWatched(videoId: String, duration: Long): Boolean =
         withContext(Dispatchers.IO) {

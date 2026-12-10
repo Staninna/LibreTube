@@ -8,7 +8,6 @@ import android.content.res.Resources
 import android.net.Uri
 import android.os.Looper
 import android.util.Base64
-import android.util.Log
 import android.view.accessibility.CaptioningManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.OptIn
@@ -43,25 +42,17 @@ import com.github.libretube.api.obj.ChapterSegment
 import com.github.libretube.api.obj.Segment
 import com.github.libretube.api.obj.Streams
 import com.github.libretube.api.obj.Subtitle
-import com.github.libretube.api.obj.WatchHistoryEntryMetadata
 import com.github.libretube.constants.PreferenceKeys
-import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.enums.PlayerEvent
 import com.github.libretube.enums.SbSkipOptions
 import com.github.libretube.enums.menuoption.RepeatModeBottomSheetItem
-import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.seekBy
 import com.github.libretube.extensions.togglePlayPauseState
 import com.github.libretube.obj.VideoStats
-import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.util.TextUtils
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.time.Clock
 
 object PlayerHelper {
     private const val ACTION_MEDIA_CONTROL = "media_control"
@@ -835,30 +826,6 @@ object PlayerHelper {
         player.isPlaying -> R.drawable.ic_pause
         player.playbackState == Player.STATE_ENDED -> R.drawable.ic_restart
         else -> R.drawable.ic_play
-    }
-
-    fun saveWatchPosition(player: Player, videoId: String) {
-        if (player.duration == C.TIME_UNSET || player.currentPosition in listOf(0L, C.TIME_UNSET)) {
-            return
-        }
-
-        val watchHistoryEntry = WatchHistoryEntryMetadata(
-            videoId = videoId,
-            finished = DatabaseHelper.isVideoWatched(
-                player.currentPosition,
-                player.duration.div(1000)
-            ),
-            addedDate = Clock.System.now().toEpochMilliseconds(),
-            positionMillis = player.currentPosition
-        )
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                UserDataRepositoryHelper.userDataRepository
-                    .updateWatchHistoryEntry(watchHistoryEntry)
-            } catch (e: Exception) {
-                Log.e(TAG(), e.toString())
-            }
-        }
     }
 
     /**

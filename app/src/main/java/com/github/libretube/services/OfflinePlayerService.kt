@@ -126,19 +126,22 @@ open class OfflinePlayerService : AbstractPlayerService() {
 
             setMediaItem(downloadWithItems)
 
+            // seek to the saved position before preparing the player, otherwise the playback
+            // could already start at the beginning and overwrite the saved position
+            if (watchPositionsEnabled) {
+                val savedPosition = withContext(Dispatchers.IO) {
+                    DatabaseHelper.getWatchPosition(videoId)
+                }
+                if (savedPosition != null && !DatabaseHelper.isVideoWatched(
+                        savedPosition,
+                        downloadWithItems.download.duration
+                    )
+                ) exoPlayer?.seekTo(savedPosition)
+            }
+
             // automatically start playback when using the audio player
             exoPlayer?.playWhenReady = PlayerHelper.playAutomatically || isAudioOnlyPlayer
             exoPlayer?.prepare()
-
-            if (watchPositionsEnabled) {
-                DatabaseHelper.getWatchPosition(videoId)?.let {
-                    if (!DatabaseHelper.isVideoWatched(
-                            it,
-                            downloadWithItems.download.duration
-                        )
-                    ) exoPlayer?.seekTo(it)
-                }
-            }
         }
     }
 

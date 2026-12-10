@@ -39,6 +39,7 @@ import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
+import com.github.libretube.helpers.WatchPositionHelper
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
 import com.github.libretube.util.NowPlayingNotification
@@ -77,14 +78,39 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     protected var shouldHandleAutoplay = true
 
+    /**
+     * Saves the watch position at a fixed interval while a video is playing, so that the progress
+     * isn't lost when the app is killed or crashes.
+     */
+    private val watchPositionSaver = object : Runnable {
+        override fun run() {
+            saveWatchPosition()
+            handler.postDelayed(this, WatchPositionHelper.saveIntervalMs)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
 
             // Start or pause watch position timer
-            if (!isPlaying) {
+            handler.removeCallbacks(watchPositionSaver)
+            if (isPlaying) {
+                handler.postDelayed(watchPositionSaver, WatchPositionHelper.saveIntervalMs)
+            } else {
                 saveWatchPosition()
             }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+
+            // save the new position right away when seeking, e.g. when skipping ahead
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) saveWatchPosition()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -256,6 +282,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     @CallSuper
     open fun navigateVideo(videoId: String) {
+        // save the position of the previous video before its media item is removed
+        saveWatchPosition()
+
         sponsorBlockSegments = emptyList()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
@@ -451,10 +480,15 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }
     }
 
-    private fun saveWatchPosition() {
+    /**
+     * Save the current watch position.
+     *
+     * @param blocking wait until the position has been written, see [WatchPositionHelper.save]
+     */
+    private fun saveWatchPosition(blocking: Boolean = false) {
         if (isTransitioning || !watchPositionsEnabled || !::videoId.isInitialized) return
 
-        exoPlayer?.let { PlayerHelper.saveWatchPosition(it, videoId) }
+        exoPlayer?.let { WatchPositionHelper.save(it, videoId, blocking) }
     }
 
     override fun onMediaButtonEvent(
@@ -491,14 +525,17 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     }
 
     override fun onDestroy() {
+        // save the position before anything is released - the process might be killed right
+        // after the service is destroyed (e.g. when the app is swiped away from the recent apps)
+        handler.removeCallbacks(watchPositionSaver)
+        saveWatchPosition(blocking = true)
+
         // wait for a short time before killing the mediaSession
         // as the playerController must be released before we finish the session
         // otherwise there would be a
         // java.lang.SecurityException: Session rejected the connection request.
         // because there can't be two active playerControllers at the same time.
         handler.postDelayed(50) {
-            saveWatchPosition()
-
             notificationProvider = null
 
             handler.removeCallbacksAndMessages(null)
