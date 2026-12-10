@@ -190,17 +190,20 @@ open class OnlinePlayerService : AbstractPlayerService() {
         fetchVideoInfoJob = null
     }
 
-    private fun configurePlayer(seekToPositionMs: Long) {
+    private suspend fun configurePlayer(seekToPositionMs: Long) {
         // seek to the previous position if available
         if (seekToPositionMs != 0L) {
             exoPlayer?.seekTo(seekToPositionMs)
         } else if (watchPositionsEnabled) {
-            scope.launch(Dispatchers.IO) {
-                UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(videoId)?.metadata?.positionMillis?.let {
-                    if (!DatabaseHelper.isVideoWatched(it, streams?.duration)) {
-                        withContext(Dispatchers.Main) { exoPlayer?.seekTo(it) }
-                    }
-                }
+            // the saved position is loaded before the player is prepared, otherwise the playback
+            // could already start at the beginning and overwrite the saved position before the
+            // seek to it happens
+            val duration = streams?.duration
+            val savedPosition = withContext(Dispatchers.IO) {
+                DatabaseHelper.getWatchPosition(videoId)
+            }
+            if (savedPosition != null && !DatabaseHelper.isVideoWatched(savedPosition, duration)) {
+                exoPlayer?.seekTo(savedPosition)
             }
         }
 
