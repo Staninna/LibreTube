@@ -1,17 +1,19 @@
 package com.github.libretube.helpers
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.PendingIntentCompat
+import androidx.core.content.getSystemService
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.extensions.toID
-import com.github.libretube.workers.LiveStreamReminderWorker
+import com.github.libretube.receivers.LiveStreamReminderReceiver
 import kotlinx.serialization.Serializable
 import java.util.concurrent.TimeUnit
 
@@ -31,17 +33,21 @@ data class LiveStreamReminder(
 /**
  * Stores the per-stream "notify me when it starts" reminders and schedules their checks.
  *
- * Reminders live in the preferences, so they come back with a backup restore; the scheduled
- * checks are recreated from them on every app start ([rescheduleAll]).
+ * Checks run on exact alarms rather than WorkManager jobs: Android holds jobs back for 15 minutes
+ * or more while the phone is idle, alarms fire on time. The checks are most frequent around the
+ * scheduled start, see [nextCheckTime].
+ *
+ * Reminders live in the preferences, so they come back with a backup restore; the alarms are set
+ * again from them on every app start and after a reboot or update ([rescheduleAll]).
  */
 object LiveStreamReminders {
-    /** How often a stream is checked once its scheduled start has passed. */
-    val POLL_INTERVAL_MILLIS = TimeUnit.MINUTES.toMillis(5)
+    private val MINUTE = TimeUnit.MINUTES.toMillis(1)
+
+    /** Streams sometimes start a little early: checking begins this long before the schedule. */
+    val CHECK_BEFORE_START_MILLIS = 10 * MINUTE
 
     /** How long after its scheduled start a stream that hasn't begun is given up on. */
     val GIVE_UP_AFTER_MILLIS = TimeUnit.HOURS.toMillis(12)
-
-    private fun workName(videoId: String) = "livestream_reminder_$videoId"
 
     fun getAll(): List<LiveStreamReminder> {
         val stored = PreferenceHelper.getString(PreferenceKeys.LIVESTREAM_REMINDERS, "")
@@ -71,62 +77,75 @@ object LiveStreamReminders {
             scheduledStart = stream.uploaded
         )
         save(getAll().filter { it.videoId != reminder.videoId } + reminder)
-        scheduleCheck(context, reminder.videoId, delayUntil(reminder.scheduledStart), ExistingWorkPolicy.REPLACE)
+        scheduleCheck(context, reminder.videoId, firstCheckTime(System.currentTimeMillis(), reminder.scheduledStart))
     }
 
     fun remove(context: Context, videoId: String) {
-        save(getAll().filter { it.videoId != videoId })
-        WorkManager.getInstance(context).cancelUniqueWork(workName(videoId))
+        forget(videoId)
+        context.getSystemService<AlarmManager>()?.cancel(checkIntent(context, videoId))
     }
 
-    /** Forget a reminder from inside its own check, without cancelling the running check. */
+    /** Drops a reminder whose stream started or never will. */
     fun forget(videoId: String) {
         save(getAll().filter { it.videoId != videoId })
     }
 
     /**
-     * Makes sure every stored reminder has a scheduled check, e.g. after a backup restore, and
-     * drops the ones that are too old to still start.
+     * Sets the alarm of every stored reminder, e.g. after a reboot or a backup restore, and drops
+     * the ones that are too old to still start.
      */
     fun rescheduleAll(context: Context) {
         val now = System.currentTimeMillis()
-        val (active, expired) = getAll().partition { nextCheckDelay(now, it.scheduledStart) != null }
+        val (active, expired) = getAll().partition { nextCheckTime(now, it.scheduledStart) != null }
         if (expired.isNotEmpty()) save(active)
         active.forEach {
-            scheduleCheck(context, it.videoId, delayUntil(it.scheduledStart), ExistingWorkPolicy.KEEP)
+            // checks used to run on WorkManager (v32.1-fork.6), drop those
+            WorkManager.getInstance(context).cancelUniqueWork("livestream_reminder_${it.videoId}")
+            scheduleCheck(context, it.videoId, firstCheckTime(now, it.scheduledStart))
         }
     }
 
-    /** Schedules the next check from inside a running check: it runs after the current one ends. */
-    fun scheduleNextCheck(context: Context, videoId: String, delayMillis: Long) =
-        scheduleCheck(context, videoId, delayMillis, ExistingWorkPolicy.APPEND_OR_REPLACE)
-
-    private fun scheduleCheck(
-        context: Context,
-        videoId: String,
-        delayMillis: Long,
-        policy: ExistingWorkPolicy
-    ) {
-        val request = OneTimeWorkRequestBuilder<LiveStreamReminderWorker>()
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-            )
-            .setInputData(workDataOf(LiveStreamReminderWorker.VIDEO_ID to videoId))
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(workName(videoId), policy, request)
+    fun scheduleCheck(context: Context, videoId: String, atMillis: Long) {
+        val alarmManager = context.getSystemService<AlarmManager>() ?: return
+        val intent = checkIntent(context, videoId)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
+        } else {
+            // exact alarms not allowed: Android may fire this some minutes late
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
+        }
     }
 
-    private fun delayUntil(timeMillis: Long) =
-        (timeMillis - System.currentTimeMillis()).coerceAtLeast(0)
+    private fun checkIntent(context: Context, videoId: String): PendingIntent {
+        val intent = Intent(context, LiveStreamReminderReceiver::class.java)
+            .setAction(LiveStreamReminderReceiver.ACTION_CHECK)
+            .setData(Uri.fromParts("libretube-reminder", videoId, null))
+            .putExtra(LiveStreamReminderReceiver.VIDEO_ID, videoId)
+        return PendingIntentCompat.getBroadcast(
+            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT, false
+        )!!
+    }
+
+    /** When to check a new reminder: right away, unless the stream is still far off. */
+    fun firstCheckTime(nowMillis: Long, scheduledStart: Long): Long =
+        maxOf(nowMillis, scheduledStart - CHECK_BEFORE_START_MILLIS)
 
     /**
-     * How long to wait before checking a stream that hasn't started yet, or null to give up:
-     * until its scheduled start, then every [POLL_INTERVAL_MILLIS] for [GIVE_UP_AFTER_MILLIS].
+     * When to check again a stream that hasn't started yet, or null to give up. Checks are most
+     * frequent around the scheduled start, where the stream most likely begins:
+     * - until 10 minutes before the start: one check at that point
+     * - from 10 minutes before to 15 minutes after: every minute
+     * - until an hour after: every 3 minutes
+     * - until 12 hours after: every 10 minutes
      */
-    fun nextCheckDelay(nowMillis: Long, scheduledStart: Long): Long? = when {
-        nowMillis > scheduledStart + GIVE_UP_AFTER_MILLIS -> null
-        nowMillis < scheduledStart -> scheduledStart - nowMillis
-        else -> POLL_INTERVAL_MILLIS
+    fun nextCheckTime(nowMillis: Long, scheduledStart: Long): Long? {
+        val sinceStart = nowMillis - scheduledStart
+        return when {
+            sinceStart > GIVE_UP_AFTER_MILLIS -> null
+            sinceStart < -CHECK_BEFORE_START_MILLIS -> scheduledStart - CHECK_BEFORE_START_MILLIS
+            sinceStart < 15 * MINUTE -> nowMillis + MINUTE
+            sinceStart < 60 * MINUTE -> nowMillis + 3 * MINUTE
+            else -> nowMillis + 10 * MINUTE
+        }
     }
 }

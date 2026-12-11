@@ -9,28 +9,40 @@ import java.util.concurrent.TimeUnit
 class LiveStreamRemindersTest {
     private val start = 1_700_000_000_000L
     private val minute = TimeUnit.MINUTES.toMillis(1)
+    private val hour = TimeUnit.HOURS.toMillis(1)
+
+    private fun next(now: Long) = LiveStreamReminders.nextCheckTime(now, start)
 
     @Test
-    fun waitsUntilTheScheduledStart() {
-        assertEquals(30 * minute, LiveStreamReminders.nextCheckDelay(start - 30 * minute, start))
+    fun firstCheckIsRightAwayOrTenMinutesBeforeTheStart() {
+        assertEquals(start - 10 * minute, LiveStreamReminders.firstCheckTime(start - 2 * hour, start))
+        assertEquals(start - 5 * minute, LiveStreamReminders.firstCheckTime(start - 5 * minute, start))
+        assertEquals(start + hour, LiveStreamReminders.firstCheckTime(start + hour, start))
     }
 
     @Test
-    fun pollsOnceTheScheduledStartHasPassed() {
-        assertEquals(
-            LiveStreamReminders.POLL_INTERVAL_MILLIS,
-            LiveStreamReminders.nextCheckDelay(start, start)
-        )
-        assertEquals(
-            LiveStreamReminders.POLL_INTERVAL_MILLIS,
-            LiveStreamReminders.nextCheckDelay(start + 3 * 60 * minute, start)
-        )
+    fun waitsUntilTenMinutesBeforeTheStart() {
+        assertEquals(start - 10 * minute, next(start - 3 * hour))
+    }
+
+    @Test
+    fun checksEveryMinuteAroundTheStart() {
+        assertEquals(start - 9 * minute, next(start - 10 * minute))
+        assertEquals(start + minute, next(start))
+        assertEquals(start + 15 * minute, next(start + 14 * minute))
+    }
+
+    @Test
+    fun checksLessOftenLater() {
+        assertEquals(start + 18 * minute, next(start + 15 * minute))
+        assertEquals(start + 62 * minute, next(start + 59 * minute))
+        assertEquals(start + 70 * minute, next(start + 60 * minute))
+        assertEquals(start + 11 * hour + 10 * minute, next(start + 11 * hour))
     }
 
     @Test
     fun givesUpOnStreamsThatNeverStart() {
-        val late = start + LiveStreamReminders.GIVE_UP_AFTER_MILLIS + 1
-        assertNull(LiveStreamReminders.nextCheckDelay(late, start))
+        assertNull(next(start + LiveStreamReminders.GIVE_UP_AFTER_MILLIS + 1))
     }
 
     @Test
