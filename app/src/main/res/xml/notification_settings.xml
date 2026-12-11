@@ -11,6 +11,15 @@
             app:key="notification_toggle"
             app:title="@string/notify_new_streams" />
 
+        <!-- fork: opt-in livestream notifications -->
+        <SwitchPreferenceCompat
+            android:dependency="notification_toggle"
+            android:icon="@drawable/ic_notification"
+            android:summary="@string/notify_livestreams_summary"
+            app:defaultValue="false"
+            app:key="livestream_notifications"
+            app:title="@string/notify_livestreams" />
+
         <ListPreference
             android:dependency="notification_toggle"
             android:icon="@drawable/ic_time"

@@ -91,6 +91,8 @@ object PreferenceKeys {
     const val NOTIFICATION_TIME_ENABLED = "notification_time"
     const val NOTIFICATION_START_TIME = "notification_start_time"
     const val NOTIFICATION_END_TIME = "notification_end_time"
+    const val LIVESTREAM_NOTIFICATIONS = "livestream_notifications"
+    const val NOTIFIED_LIVESTREAMS = "notified_livestreams"
 
     // Subscriptions
     const val HIDE_WATCHED_FROM_FEED = "hide_watched_from_feed"

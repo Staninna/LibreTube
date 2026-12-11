@@ -232,6 +232,12 @@
     <string name="notify_new_streams">Show notifications for new streams</string>
     <string name="notify_new_streams_summary">Display notifications for new streams from creators you follow</string>
     <string name="checking_frequency">Checking every …</string>
+    <string name="notify_livestreams">Notify when a livestream starts</string>
+    <string name="notify_livestreams_summary">Get a notification as soon as a creator you follow goes live, checked at the frequency below</string>
+    <string name="livestream_started">%1$s is live now</string>
+    <string name="livestream_channel_name">Livestreams</string>
+    <string name="livestream_channel_description">Shows a notification when a creator you follow starts a livestream</string>
+    <string name="notification_permission_denied">Notifications are not allowed for LibreTube</string>
     <string name="checking_frequency_15_minutes">15 minutes</string>
     <string name="checking_frequency_30_minutes">30 minutes</string>
     <string name="checking_frequency_60_minutes">60 minutes</string>

@@ -87,6 +87,14 @@ class LibreTubeApp : Application() {
             .setName(getString(R.string.push_channel_name))
             .setDescription(getString(R.string.push_channel_description))
             .build()
+        // fork: own channel, so livestream alerts can ring while new uploads stay quiet
+        val livestreamChannel = NotificationChannelCompat.Builder(
+            LIVESTREAM_CHANNEL_NAME,
+            NotificationManagerCompat.IMPORTANCE_HIGH
+        )
+            .setName(getString(R.string.livestream_channel_name))
+            .setDescription(getString(R.string.livestream_channel_description))
+            .build()
 
         val notificationManager = NotificationManagerCompat.from(this)
         notificationManager.createNotificationChannelsCompat(
@@ -94,6 +102,7 @@ class LibreTubeApp : Application() {
                 downloadChannel,
                 playlistDownloadEnqueueChannel,
                 pushChannel,
+                livestreamChannel,
                 playerChannel
             )
         )
@@ -106,5 +115,6 @@ class LibreTubeApp : Application() {
         const val PLAYLIST_DOWNLOAD_ENQUEUE_CHANNEL_NAME = "playlist_download_enqueue"
         const val PLAYER_CHANNEL_NAME = "player_mode"
         const val PUSH_CHANNEL_NAME = "notification_worker"
+        const val LIVESTREAM_CHANNEL_NAME = "livestreams"
     }
 }
