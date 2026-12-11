@@ -89,12 +89,6 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
             return false
         }
 
-        // fork: livestreams get their own notification once they are actually live
-        val liveNotifications = LiveStreamNotifier.isEnabled
-        if (liveNotifications) {
-            LiveStreamNotifier(applicationContext).notifyStartedLiveStreams(videoFeed, ::downloadImage)
-        }
-
         val lastFeedCheckMillis = PreferenceHelper.getLastCheckedFeedTime(seenByUser = false)
 
         // first time notifications are enabled or no new video available
@@ -106,8 +100,6 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
             .filter { it.uploaded > lastFeedCheckMillis }
             // never notify about shorts
             .filter { !it.isShort }
-            // fork: announced by LiveStreamNotifier when they start instead
-            .filter { !(liveNotifications && it.isLive) }
             // hide for notifications unsubscribed channels
             .filter { it.uploaderUrl!!.toID() !in channelsToIgnore }
             // group the new streams by the uploader

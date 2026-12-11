@@ -40,6 +40,9 @@ class LibreTubeApp : Application() {
             existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
         )
 
+        // fork: recreate the checks for "notify me when it starts" reminders, e.g. after a restore
+        com.github.libretube.helpers.LiveStreamReminders.rescheduleAll(this)
+
         /**
          * Handler for uncaught exceptions
          */

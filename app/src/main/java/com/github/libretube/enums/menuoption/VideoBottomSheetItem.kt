@@ -48,6 +48,16 @@ sealed class VideoBottomSheetItem(
         drawableRes = R.drawable.ic_download,
     )
 
+    data object NotifyWhenLive : VideoBottomSheetItem(
+        titleStringRes = R.string.notify_when_live,
+        drawableRes = R.drawable.ic_bell,
+    )
+
+    data object CancelLiveNotification : VideoBottomSheetItem(
+        titleStringRes = R.string.cancel_live_notification,
+        drawableRes = R.drawable.ic_notification,
+    )
+
     data object Share : VideoBottomSheetItem(
         titleStringRes = R.string.share,
         drawableRes = R.drawable.ic_share,

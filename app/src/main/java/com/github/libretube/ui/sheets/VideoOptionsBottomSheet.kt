@@ -1,6 +1,11 @@
 package com.github.libretube.ui.sheets
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import androidx.lifecycle.lifecycleScope
@@ -14,8 +19,10 @@ import com.github.libretube.enums.ShareObjectType
 import com.github.libretube.enums.menuoption.VideoBottomSheetItem
 import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.toID
+import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.helpers.DownloadHelper
+import com.github.libretube.helpers.LiveStreamReminders
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
@@ -87,6 +94,17 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
                         previewImageUrl = streamItem.thumbnail
                     )
                 )
+            }
+
+            VideoBottomSheetItem.NotifyWhenLive -> {
+                LiveStreamReminders.add(requireContext(), streamItem)
+                requestNotificationPermission()
+                requireContext().toastFromMainThread(R.string.live_notification_set)
+            }
+
+            VideoBottomSheetItem.CancelLiveNotification -> {
+                LiveStreamReminders.remove(requireContext(), videoId)
+                requireContext().toastFromMainThread(R.string.live_notification_cancelled)
             }
 
             VideoBottomSheetItem.PlayNext -> {
@@ -162,6 +180,10 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         var optionsList = buildList {
             add(VideoBottomSheetItem.AddToPlaylist)
             if (!streamItem.isLive) add(VideoBottomSheetItem.Download)
+            when {
+                LiveStreamReminders.has(videoId) -> add(VideoBottomSheetItem.CancelLiveNotification)
+                streamItem.isUpcoming -> add(VideoBottomSheetItem.NotifyWhenLive)
+            }
             add(VideoBottomSheetItem.Share)
         }
 
@@ -181,6 +203,16 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         }
 
         super.onCreate(savedInstanceState)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(requireContext(), permission) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(requireActivity(), arrayOf(permission), 0)
+        }
     }
 
     private fun getOptionsForNotActivePlayback(

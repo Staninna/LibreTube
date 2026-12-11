@@ -14,7 +14,6 @@ import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.NewPipeExtractorInstance
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.dialogs.ShareDialog.Companion.YOUTUBE_FRONTEND_URL
-import com.github.libretube.workers.LiveStreamNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -36,9 +35,7 @@ class LocalFeedRepository : FeedRepository {
             ContentFilter.VIDEOS to ChannelTabs.VIDEOS,
             ContentFilter.SHORTS to ChannelTabs.SHORTS
         ).mapNotNull { (filter, tab) ->
-            // fork: live notifications need the live tab even when livestreams are hidden in the feed
-            val neededForLiveNotifications = filter == ContentFilter.LIVESTREAMS && LiveStreamNotifier.isEnabled
-            if (filter.isEnabled || neededForLiveNotifications) tab else null
+            if (filter.isEnabled) tab else null
         }.toTypedArray()
 
     private val durationBetweenAutomaticRefreshes = Duration.ofDays(1)
