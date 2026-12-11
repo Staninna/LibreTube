@@ -45,6 +45,8 @@ import com.github.libretube.enums.ImportFormat
 import com.github.libretube.enums.SearchType
 import com.github.libretube.enums.TopLevelDestination
 import com.github.libretube.extensions.anyChildFocused
+import com.github.libretube.extensions.expandAppBars
+import com.github.libretube.extensions.jumpToTop
 import com.github.libretube.helpers.ImportHelper
 import com.github.libretube.helpers.IntentHelper
 import com.github.libretube.helpers.NavBarHelper
@@ -283,8 +285,9 @@ class MainActivity : AbstractPlayerHostActivity() {
         when (scrollView) {
             is ScrollView -> scrollView.smoothScrollTo(0, 0)
             is NestedScrollView -> scrollView.smoothScrollTo(0, 0)
-            is RecyclerView -> scrollView.smoothScrollToPosition(0)
+            is RecyclerView -> scrollView.jumpToTop()
         }
+        if (view != null) expandAppBars(view)
     }
 
     /**
