@@ -9,34 +9,37 @@
         android:title="@string/proxy_enabled"
         app:key="proxy_enabled" />
 
-    <ListPreference
-        android:defaultValue="http"
+    <com.github.libretube.ui.preferences.MultiLinePreference
         android:dependency="proxy_enabled"
-        android:entries="@array/proxyType"
-        android:entryValues="@array/proxyTypeValues"
-        app:key="proxy_type"
-        app:title="@string/proxy_type"
+        android:dialogMessage="@string/proxy_list_hint"
+        app:key="proxy_list"
+        app:title="@string/proxy_list" />
+
+    <Preference
+        android:dependency="proxy_enabled"
+        app:key="proxy_import"
+        app:summary="@string/proxy_import_summary"
+        app:title="@string/proxy_import" />
+
+    <ListPreference
+        android:defaultValue="60"
+        android:dependency="proxy_enabled"
+        android:entries="@array/proxyDirectRetry"
+        android:entryValues="@array/proxyDirectRetryValues"
+        app:key="proxy_direct_retry"
+        app:title="@string/proxy_direct_retry"
         app:useSimpleSummaryProvider="true" />
 
-    <EditTextPreference
-        android:dependency="proxy_enabled"
-        app:key="proxy_host"
-        app:title="@string/proxy_host" />
+    <Preference
+        android:selectable="false"
+        app:key="proxy_status"
+        app:title="@string/proxy_status" />
 
-    <com.github.libretube.ui.preferences.EditNumberPreference
+    <Preference
         android:dependency="proxy_enabled"
-        app:key="proxy_port"
-        app:title="@string/proxy_port" />
-
-    <EditTextPreference
-        android:dependency="proxy_enabled"
-        app:key="proxy_username"
-        app:title="@string/proxy_username" />
-
-    <com.github.libretube.ui.preferences.PasswordPreference
-        android:dependency="proxy_enabled"
-        app:key="proxy_password"
-        app:title="@string/proxy_password" />
+        app:key="proxy_reset"
+        app:summary="@string/proxy_reset_summary"
+        app:title="@string/proxy_reset" />
 
     <Preference
         app:key="proxy_test"

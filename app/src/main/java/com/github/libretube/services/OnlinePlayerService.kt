@@ -12,7 +12,6 @@ import androidx.media3.common.MediaItem.SubtitleConfiguration
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -136,6 +135,8 @@ open class OnlinePlayerService : AbstractPlayerService() {
         fetchVideoInfoJob = scope.launch {
             streams = withContext(Dispatchers.IO) {
                 try {
+                    // back to the own IP once it is no longer blocked
+                    com.github.libretube.helpers.NetworkProxy.onNewVideo()
                     MediaServiceRepository.instance.getStreams(videoId).let {
                         DeArrowUtil.deArrowStreams(it, videoId)
                     }
@@ -264,7 +265,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
                         )
                     }
                     val progressiveMediaSourceFactory = ProgressiveMediaSource.Factory(
-                        DefaultDataSource.Factory(this), extractorsFactory
+                        com.github.libretube.helpers.NetworkProxy.dataSourceFactory(this), extractorsFactory
                     ).setLoadOnlySelectedTracks(true)
                     try {
                         // `enableLazyLoadingWithSingleTrack` is private
@@ -317,7 +318,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
             }
             // HLS as last fallback
             streams.hls != null -> {
-                val hlsMediaSourceFactory = HlsMediaSource.Factory(DefaultDataSource.Factory(this))
+                val hlsMediaSourceFactory = HlsMediaSource.Factory(com.github.libretube.helpers.NetworkProxy.dataSourceFactory(this))
                     .setPlaylistParserFactory(YoutubeHlsPlaylistParser.Factory())
 
                 val mediaItem = createMediaItem(

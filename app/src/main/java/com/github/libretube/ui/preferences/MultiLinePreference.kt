@@ -6,7 +6,7 @@ import androidx.preference.EditTextPreference
 import com.github.libretube.ui.base.BasePreferenceFragment
 
 /**
- * [EditTextPreference] whose input is hidden while typing.
+ * [EditTextPreference] for text over several lines, such as a list.
  * The actual functionality is done in [BasePreferenceFragment].
  */
-class PasswordPreference(context: Context, attributeSet: AttributeSet?) : EditTextPreference(context, attributeSet)
+class MultiLinePreference(context: Context, attributeSet: AttributeSet?) : EditTextPreference(context, attributeSet)

@@ -25,6 +25,7 @@ import com.github.libretube.api.poToken.PoTokenGenerator
 import com.github.libretube.extensions.sha256Sum
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.NewPipeExtractorInstance
+import com.github.libretube.helpers.NetworkProxy
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.ui.dialogs.ShareDialog.Companion.YOUTUBE_FRONTEND_URL
@@ -285,7 +286,10 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
 
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
         val respAsync = async {
-            StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+            // another proxy is tried when YouTube blocks the IP
+            NetworkProxy.withRotation {
+                StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+            }
         }
         val dislikesAsync = async {
             if (PlayerHelper.localRYD) runCatching {

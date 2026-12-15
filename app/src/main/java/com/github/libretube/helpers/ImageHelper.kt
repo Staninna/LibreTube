@@ -40,7 +40,7 @@ object ImageHelper {
      */
     fun initializeImageLoader(context: Context) {
         val httpClient = OkHttpClient().newBuilder()
-            .proxyAuthenticator(NetworkProxy.okHttpAuthenticator)
+            .useAppNetwork()
 
         if (BuildConfig.DEBUG) {
             val loggingInterceptor = HttpLoggingInterceptor().apply {

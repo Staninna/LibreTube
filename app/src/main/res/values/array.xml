@@ -287,14 +287,20 @@
         <item>@string/category_music_offtopic</item>
         <item>@string/category_preview</item>
     </string-array>
-    <string-array name="proxyType">
-        <item>HTTP</item>
-        <item>SOCKS5</item>
+    <string-array name="proxyDirectRetry">
+        <item>After 30 minutes</item>
+        <item>After 1 hour</item>
+        <item>After 3 hours</item>
+        <item>After 12 hours</item>
+        <item>Never, only use proxies</item>
     </string-array>
 
-    <string-array name="proxyTypeValues">
-        <item>http</item>
-        <item>socks</item>
+    <string-array name="proxyDirectRetryValues">
+        <item>30</item>
+        <item>60</item>
+        <item>180</item>
+        <item>720</item>
+        <item>never</item>
     </string-array>
 
 </resources>

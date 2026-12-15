@@ -1,71 +1,162 @@
 package com.github.libretube.ui.preferences
 
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
-import androidx.preference.SwitchPreferenceCompat
 import com.github.libretube.R
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.helpers.NetworkProxy
+import com.github.libretube.helpers.ProxyEntry
+import com.github.libretube.helpers.ProxyRotation
 import com.github.libretube.ui.base.BasePreferenceFragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ProxySettings : BasePreferenceFragment() {
 
+    private val importFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireContext().contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader().readText()
+                    }
+                }.getOrNull()
+            }
+            when {
+                text == null -> toast(R.string.proxy_import_failed)
+                ProxyEntry.parseList(text).isEmpty() -> toast(R.string.proxy_import_none)
+                else -> offerImport(text)
+            }
+        }
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.proxy_settings, rootKey)
 
-        val notSet = getString(R.string.proxy_not_set)
-        listOf(PreferenceKeys.PROXY_HOST, PreferenceKeys.PROXY_PORT, PreferenceKeys.PROXY_USERNAME)
+        findPreference<EditTextPreference>(PreferenceKeys.PROXY_LIST)?.summaryProvider =
+            Preference.SummaryProvider<EditTextPreference> { listSummary(it.text.orEmpty()) }
+
+        // pick the way out again once the changed setting is saved
+        listOf(PreferenceKeys.PROXY_ENABLED, PreferenceKeys.PROXY_LIST, PreferenceKeys.PROXY_DIRECT_RETRY)
             .forEach { key ->
-                findPreference<EditTextPreference>(key)?.summaryProvider =
-                    Preference.SummaryProvider<EditTextPreference> { it.text?.ifBlank { null } ?: notSet }
-            }
-        findPreference<EditTextPreference>(PreferenceKeys.PROXY_PASSWORD)?.summaryProvider =
-            Preference.SummaryProvider<EditTextPreference> {
-                if (it.text.isNullOrEmpty()) notSet else getString(R.string.proxy_password_set)
-            }
-
-        findPreference<EditTextPreference>(PreferenceKeys.PROXY_PORT)
-            ?.setOnPreferenceChangeListener { _, newValue ->
-                val valid = (newValue as String).trim().toIntOrNull() in 1..65535
-                if (!valid) Toast.makeText(context, R.string.invalid_input, Toast.LENGTH_LONG).show()
-                valid
+                findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                    view?.post {
+                        NetworkProxy.refresh()
+                        updateStatus()
+                    }
+                    true
+                }
             }
 
-        findPreference<SwitchPreferenceCompat>(PreferenceKeys.PROXY_ENABLED)
-            ?.setOnPreferenceChangeListener { _, _ ->
-                // read the other settings after the switch has been saved
-                view?.post(::warnIfIncomplete)
-                true
-            }
+        findPreference<Preference>(PreferenceKeys.PROXY_IMPORT)?.setOnPreferenceClickListener {
+            importFile.launch("text/*")
+            true
+        }
+
+        findPreference<Preference>(PreferenceKeys.PROXY_RESET)?.setOnPreferenceClickListener {
+            NetworkProxy.resetBlocks()
+            updateStatus()
+            true
+        }
 
         val test = findPreference<Preference>(PreferenceKeys.PROXY_TEST)
         test?.setOnPreferenceClickListener {
             test.isEnabled = false
             test.summary = getString(R.string.proxy_testing)
-            val proxyOn = NetworkProxy.current() != null
             lifecycleScope.launch {
-                val error = withContext(Dispatchers.IO) { NetworkProxy.test() }
+                val results = checkAll()
                 test.isEnabled = true
-                test.summary = when {
-                    error != null -> getString(R.string.proxy_test_failed, error)
-                    proxyOn -> getString(R.string.proxy_test_ok)
-                    else -> getString(R.string.proxy_test_direct)
-                }
+                test.summary = getString(R.string.proxy_test_summary)
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.proxy_test)
+                    .setMessage(results + "\n\n" + getString(R.string.proxy_test_note))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
             }
             true
         }
     }
 
-    private fun warnIfIncomplete() {
-        val enabled = findPreference<SwitchPreferenceCompat>(PreferenceKeys.PROXY_ENABLED)?.isChecked
-        if (enabled == true && NetworkProxy.current() == null) {
-            Toast.makeText(context, R.string.proxy_incomplete, Toast.LENGTH_LONG).show()
+    override fun onResume() {
+        super.onResume()
+        updateStatus()
+    }
+
+    private fun toast(message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+
+    /** Asks whether the file replaces the list or adds to it; an empty list is just filled. */
+    private fun offerImport(text: String) {
+        val listPref = findPreference<EditTextPreference>(PreferenceKeys.PROXY_LIST) ?: return
+        val current = listPref.text.orEmpty()
+        val imported = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        fun save(value: String) {
+            if (listPref.callChangeListener(value)) listPref.text = value
         }
+        if (ProxyEntry.parseList(current).isEmpty()) {
+            save(imported)
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.proxy_import)
+            .setMessage(listSummary(text))
+            .setPositiveButton(R.string.proxy_import_replace) { _, _ -> save(imported) }
+            .setNeutralButton(R.string.proxy_import_add) { _, _ -> save(current.trimEnd() + "\n" + imported) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun listSummary(text: String): String {
+        val count = ProxyEntry.parseList(text).size
+        val invalid = ProxyEntry.countInvalid(text)
+        val parts = mutableListOf(
+            if (count == 0) getString(R.string.proxy_list_empty)
+            else resources.getQuantityString(R.plurals.proxy_list_count, count, count)
+        )
+        if (invalid > 0) parts += resources.getQuantityString(R.plurals.proxy_list_invalid, invalid, invalid)
+        return parts.joinToString(", ")
+    }
+
+    private fun describe(key: String) =
+        if (key == ProxyRotation.DIRECT) getString(R.string.proxy_own_ip) else key
+
+    private fun updateStatus() {
+        val status = NetworkProxy.status()
+        val proxies = NetworkProxy.proxies()
+        val now = if (status.current == ProxyRotation.DIRECT) {
+            getString(R.string.proxy_status_direct)
+        } else {
+            val index = proxies.indexOfFirst { it.key == status.current } + 1
+            getString(R.string.proxy_status_proxy, index, proxies.size, status.current)
+        }
+        val blocked = status.blocked.entries.sortedBy { it.value }.map { (key, until) ->
+            val time = DateUtils.formatDateTime(
+                requireContext(), until, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+            )
+            getString(R.string.proxy_status_blocked, time, describe(key))
+        }
+        findPreference<Preference>(PreferenceKeys.PROXY_STATUS)?.summary =
+            (listOf(now) + blocked).joinToString("\n")
+    }
+
+    /** Checks the own IP and every proxy at the same time; one line each. */
+    private suspend fun checkAll(): String = withContext(Dispatchers.IO) {
+        val ways = listOf<ProxyEntry?>(null) + NetworkProxy.proxies()
+        ways.map { entry -> async { entry to NetworkProxy.test(entry) } }
+            .awaitAll()
+            .joinToString("\n") { (entry, error) ->
+                val name = entry?.key ?: getString(R.string.proxy_status_direct)
+                if (error == null) getString(R.string.proxy_test_works, name)
+                else getString(R.string.proxy_test_failed, name, error)
+            }
     }
 }

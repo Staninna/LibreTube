@@ -27,8 +27,8 @@ class LibreTubeApp : Application() {
         PreferenceHelper.initialize(applicationContext)
         PreferenceHelper.migrate()
 
-        // send all traffic through the proxy from the settings, if one is set
-        com.github.libretube.helpers.NetworkProxy.install()
+        // send traffic through the proxies from the settings, if any
+        com.github.libretube.helpers.NetworkProxy.install(this)
 
         /**
          * Set the api and the auth api url

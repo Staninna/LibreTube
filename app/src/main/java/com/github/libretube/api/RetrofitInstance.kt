@@ -5,6 +5,7 @@ import com.github.libretube.api.ltsync.LibreTubeSyncServerApi
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.helpers.PreferenceHelper
 import okhttp3.MediaType.Companion.toMediaType
+import com.github.libretube.helpers.useAppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -58,7 +59,7 @@ object RetrofitInstance {
      */
     fun buildClient(headersAccessor: HeadersAccessor = { mapOf() }): OkHttpClient {
         val httpClient = OkHttpClient().newBuilder()
-            .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
+            .useAppNetwork()
 
         // add provided headers to all requests
         httpClient.addInterceptor { interceptorChain ->

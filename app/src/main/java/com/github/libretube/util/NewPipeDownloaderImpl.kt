@@ -1,5 +1,7 @@
 package com.github.libretube.util
 
+import com.github.libretube.helpers.NetworkProxy
+import com.github.libretube.helpers.useAppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -10,7 +12,7 @@ import java.io.IOException
 
 class NewPipeDownloaderImpl : Downloader() {
     private val client = OkHttpClient.Builder()
-        .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
+        .useAppNetwork()
         .build()
 
     @Throws(IOException::class, ReCaptchaException::class)
@@ -31,7 +33,16 @@ class NewPipeDownloaderImpl : Downloader() {
                 requestBuilder.addHeader(headerKey, headerValue)
             }
         }
-        val response = client.newCall(requestBuilder.build()).execute()
+        var used = NetworkProxy.currentRoute()
+        var response = client.newCall(requestBuilder.build()).execute()
+        // YouTube limits this IP: take the next way out from the proxy list and try again
+        var attempts = 0
+        while (response.code == 429 && attempts++ < NetworkProxy.proxies().size) {
+            response.close()
+            if (!NetworkProxy.reportBlocked(used)) break
+            used = NetworkProxy.currentRoute()
+            response = client.newCall(requestBuilder.build()).execute()
+        }
 
         return when (response.code) {
             429 -> {

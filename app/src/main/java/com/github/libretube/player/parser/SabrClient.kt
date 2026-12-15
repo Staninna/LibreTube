@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import misc.Common.FormatId
 import okhttp3.MediaType.Companion.toMediaType
+import com.github.libretube.helpers.useAppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -202,7 +203,7 @@ class SabrClient private constructor(
 
     /** HTTP Client for requesting UMP data. */
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
+        .useAppNetwork()
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .addHeader("Content-Type", CONTENT_TYPE)
