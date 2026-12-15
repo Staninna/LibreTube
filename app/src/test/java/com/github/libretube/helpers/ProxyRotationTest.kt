@@ -6,6 +6,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.PrivateContentException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import java.io.IOException
 import java.net.Proxy
 
 class ProxyRotationTest {
@@ -124,5 +130,22 @@ class ProxyRotationTest {
         assertTrue(isLocalHost("localhost"))
         assertTrue(isLocalHost("[::1]"))
         assertFalse(isLocalHost("www.youtube.com"))
+    }
+
+    @Test
+    fun recognisesIpBlocks() {
+        assertTrue(isIpBlock(ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Please sign in\"")))
+        assertTrue(isIpBlock(SignInConfirmNotBotException("Sign in to confirm you’re not a bot")))
+        assertTrue(isIpBlock(ReCaptchaException("reCaptcha Challenge requested", "https://www.youtube.com")))
+        assertTrue(isIpBlock(ContentNotAvailableException("Got error UNPLAYABLE: \"This content isn't available, try again later.\"")))
+        assertTrue(isIpBlock(IOException("wrapped", ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Please sign in\""))))
+    }
+
+    @Test
+    fun otherRefusalsAreNotIpBlocks() {
+        assertFalse(isIpBlock(AgeRestrictedContentException("This age-restricted video cannot be watched anonymously")))
+        assertFalse(isIpBlock(PrivateContentException("This video is private")))
+        assertFalse(isIpBlock(ContentNotAvailableException("Got error UNPLAYABLE: \"Video unavailable\"")))
+        assertFalse(isIpBlock(IOException("timeout")))
     }
 }

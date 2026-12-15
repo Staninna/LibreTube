@@ -13,9 +13,6 @@ import okhttp3.ConnectionPool
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
-import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
-import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import java.io.IOException
 import java.net.Authenticator
 import java.net.InetSocketAddress
@@ -153,13 +150,6 @@ object NetworkProxy {
                 if (!isIpBlock(e) || attempts++ >= proxies().size || !reportBlocked(used)) throw e
             }
         }
-    }
-
-    private fun isIpBlock(e: Throwable): Boolean = when (e) {
-        is SignInConfirmNotBotException, is ReCaptchaException -> true
-        // YouTube's "This content isn't available, try again later." is a rate limit
-        is ContentNotAvailableException -> e.message?.contains("try again later", true) == true
-        else -> e.cause?.let(::isIpBlock) == true
     }
 
     /** What the settings screen shows: the way in use and what is blocked until when. */

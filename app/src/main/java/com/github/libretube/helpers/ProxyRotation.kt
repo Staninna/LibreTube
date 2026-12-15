@@ -1,5 +1,8 @@
 package com.github.libretube.helpers
 
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URI
@@ -134,4 +137,21 @@ class ProxyRotation(
 fun isLocalHost(host: String?): Boolean {
     val h = host?.lowercase()?.removeSurrounding("[", "]") ?: return true
     return h == "localhost" || h.startsWith("127.") || h == "::1" || h == "0:0:0:0:0:0:0:1"
+}
+
+/**
+ * Whether YouTube refused a request because of the IP it came from:
+ * - "Sign in to confirm you're not a bot" ([SignInConfirmNotBotException])
+ * - a rate limit: HTTP 429 ([ReCaptchaException]) or "This content isn't available, try again later"
+ * - `LOGIN_REQUIRED` with any other reason, such as "Please sign in". Age-restricted and private
+ *   videos also answer `LOGIN_REQUIRED`, but NewPipe turns those into their own exceptions.
+ */
+fun isIpBlock(e: Throwable): Boolean = when {
+    e is SignInConfirmNotBotException || e is ReCaptchaException -> true
+    // only the plain class: its subclasses are age limits, private videos, paid videos and such
+    e.javaClass == ContentNotAvailableException::class.java -> {
+        val message = e.message.orEmpty()
+        message.contains("LOGIN_REQUIRED") || message.contains("try again later", ignoreCase = true)
+    }
+    else -> e.cause?.let(::isIpBlock) == true
 }
