@@ -45,6 +45,12 @@
         app:title="@string/notifications" />
 
     <Preference
+        android:icon="@drawable/ic_proxy"
+        app:key="proxy"
+        app:summary="@string/proxy_summary"
+        app:title="@string/proxy" />
+
+    <Preference
         android:icon="@drawable/ic_backup"
         app:key="backup_restore"
         app:summary="@string/backup_restore_summary"

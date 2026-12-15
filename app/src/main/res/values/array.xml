@@ -287,4 +287,14 @@
         <item>@string/category_music_offtopic</item>
         <item>@string/category_preview</item>
     </string-array>
+    <string-array name="proxyType">
+        <item>HTTP</item>
+        <item>SOCKS5</item>
+    </string-array>
+
+    <string-array name="proxyTypeValues">
+        <item>http</item>
+        <item>socks</item>
+    </string-array>
+
 </resources>

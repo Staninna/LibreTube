@@ -58,6 +58,7 @@ object RetrofitInstance {
      */
     fun buildClient(headersAccessor: HeadersAccessor = { mapOf() }): OkHttpClient {
         val httpClient = OkHttpClient().newBuilder()
+            .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
 
         // add provided headers to all requests
         httpClient.addInterceptor { interceptorChain ->

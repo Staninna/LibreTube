@@ -14,6 +14,7 @@ import com.github.libretube.R
 import com.github.libretube.databinding.DialogTextPreferenceBinding
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.preferences.EditNumberPreference
+import com.github.libretube.ui.preferences.PasswordPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -87,6 +88,10 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
                 if (preference is EditNumberPreference) {
                     binding.input.inputType = InputType.TYPE_NUMBER_FLAG_SIGNED
+                }
+                if (preference is PasswordPreference) {
+                    binding.input.inputType =
+                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 }
 
                 MaterialAlertDialogBuilder(requireContext())

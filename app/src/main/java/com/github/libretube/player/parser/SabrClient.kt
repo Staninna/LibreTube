@@ -202,6 +202,7 @@ class SabrClient private constructor(
 
     /** HTTP Client for requesting UMP data. */
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .addHeader("Content-Type", CONTENT_TYPE)

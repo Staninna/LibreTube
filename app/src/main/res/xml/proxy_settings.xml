@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:icon="@drawable/ic_proxy"
+        android:summary="@string/proxy_enabled_summary"
+        android:title="@string/proxy_enabled"
+        app:key="proxy_enabled" />
+
+    <ListPreference
+        android:defaultValue="http"
+        android:dependency="proxy_enabled"
+        android:entries="@array/proxyType"
+        android:entryValues="@array/proxyTypeValues"
+        app:key="proxy_type"
+        app:title="@string/proxy_type"
+        app:useSimpleSummaryProvider="true" />
+
+    <EditTextPreference
+        android:dependency="proxy_enabled"
+        app:key="proxy_host"
+        app:title="@string/proxy_host" />
+
+    <com.github.libretube.ui.preferences.EditNumberPreference
+        android:dependency="proxy_enabled"
+        app:key="proxy_port"
+        app:title="@string/proxy_port" />
+
+    <EditTextPreference
+        android:dependency="proxy_enabled"
+        app:key="proxy_username"
+        app:title="@string/proxy_username" />
+
+    <com.github.libretube.ui.preferences.PasswordPreference
+        android:dependency="proxy_enabled"
+        app:key="proxy_password"
+        app:title="@string/proxy_password" />
+
+    <Preference
+        app:key="proxy_test"
+        app:summary="@string/proxy_test_summary"
+        app:title="@string/proxy_test" />
+
+    <Preference
+        android:selectable="false"
+        android:summary="@string/proxy_note"
+        app:iconSpaceReserved="false" />
+
+</PreferenceScreen>

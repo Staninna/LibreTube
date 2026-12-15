@@ -107,6 +107,15 @@ object PreferenceKeys {
     const val SHARE_WITH_TIME_CODE = "share_with_time_code"
     const val EXTERNAL_DOWNLOAD_PROVIDER = "external_download_provider"
     const val LOCAL_RYD = "local_return_youtube_dislikes"
+
+    // Proxy
+    const val PROXY_ENABLED = "proxy_enabled"
+    const val PROXY_TYPE = "proxy_type"
+    const val PROXY_HOST = "proxy_host"
+    const val PROXY_PORT = "proxy_port"
+    const val PROXY_USERNAME = "proxy_username"
+    const val PROXY_PASSWORD = "proxy_password"
+    const val PROXY_TEST = "proxy_test"
     const val INCLUDE_TIMESTAMP_IN_BACKUP_FILENAME = "include_timestamp_in_filename"
 
     // History

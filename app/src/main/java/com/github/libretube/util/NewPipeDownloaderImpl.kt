@@ -10,6 +10,7 @@ import java.io.IOException
 
 class NewPipeDownloaderImpl : Downloader() {
     private val client = OkHttpClient.Builder()
+        .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
         .build()
 
     @Throws(IOException::class, ReCaptchaException::class)

@@ -588,4 +588,23 @@
     <string name="import_temp_playlist_summary">Do you want to create a new playlist named \'%1$s\'? The playlist will contain %2$d videos.</string>
     <string name="comment_verified">Verified</string>
     <string name="comment_pinned">Pinned</string>
+    <string name="proxy">Proxy</string>
+    <string name="proxy_summary">Send all traffic through a proxy server</string>
+    <string name="proxy_enabled">Use a proxy</string>
+    <string name="proxy_enabled_summary">For when YouTube blocks your IP address. Search, feeds, playback and downloads all go through the proxy.</string>
+    <string name="proxy_type">Type</string>
+    <string name="proxy_host">Host</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_username">Username</string>
+    <string name="proxy_password">Password</string>
+    <string name="proxy_not_set">Not set</string>
+    <string name="proxy_password_set">Set</string>
+    <string name="proxy_test">Test connection</string>
+    <string name="proxy_test_summary">Check that YouTube can be reached with these settings</string>
+    <string name="proxy_testing">Testing…</string>
+    <string name="proxy_test_ok">YouTube can be reached through the proxy</string>
+    <string name="proxy_test_direct">The proxy is off or incomplete. YouTube can be reached directly.</string>
+    <string name="proxy_test_failed">Connection failed: %1$s</string>
+    <string name="proxy_incomplete">Set a host and a port from 1 to 65535 to use the proxy</string>
+    <string name="proxy_note">Video links only work from the IP that asked for them, so videos stream through the proxy too. Restart LibreTube after changing these settings to close connections that are already open.</string>
 </resources>

@@ -23,6 +23,7 @@ import kotlin.math.min
 class RawByteStreamDownloadProvider(val url: HttpUrl) : DownloadProvider {
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .proxyAuthenticator(com.github.libretube.helpers.NetworkProxy.okHttpAuthenticator)
             .connectTimeout(Duration.ofMillis(DownloadHelper.DEFAULT_TIMEOUT.toLong()))
             .readTimeout(Duration.ofMillis(DownloadHelper.DEFAULT_TIMEOUT.toLong()))
             .retryOnConnectionFailure(true)
