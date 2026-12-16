@@ -613,7 +613,11 @@
     <string name="proxy_status">Now using</string>
     <string name="proxy_status_direct">Your own IP</string>
     <string name="proxy_status_proxy">Proxy %1$d of %2$d: %3$s</string>
-    <string name="proxy_status_blocked">Blocked until %1$s: %2$s</string>
+    <string name="proxy_status_blocked">Skipped until %1$s: %2$s</string>
+    <plurals name="proxy_status_proxies_blocked">
+        <item quantity="one">%1$d of %2$d proxy skipped, the first free again at %3$s</item>
+        <item quantity="other">%1$d of %2$d proxies skipped, the first free again at %3$s</item>
+    </plurals>
     <string name="proxy_own_ip">your own IP</string>
     <string name="proxy_reset">Forget blocks</string>
     <string name="proxy_reset_summary">Treat every IP as unblocked and start again with the first choice</string>
@@ -621,7 +625,8 @@
     <string name="proxy_test_summary">Check that YouTube can be reached through each proxy and your own IP</string>
     <string name="proxy_testing">Checking…</string>
     <string name="proxy_test_works">%1$s: works</string>
-    <string name="proxy_test_failed">%1$s: failed (%2$s)</string>
-    <string name="proxy_test_note">This checks that the proxy works and the login is right. Whether YouTube blocks an IP only shows when playing a video.</string>
-    <string name="proxy_note">Your own IP is used whenever it isn\'t blocked. A blocked proxy is skipped for 6 hours. The switch back to your own IP waits until a new video starts, because a video only plays from the IP that opened it.</string>
+    <string name="proxy_test_blocked">%1$s: blocked by YouTube (%2$s)</string>
+    <string name="proxy_test_failed">%1$s: no connection (%2$s)</string>
+    <string name="proxy_test_note">Each proxy asks YouTube for a video the way a web browser does. The app itself asks the way a phone app does, so now and then YouTube treats the two differently.</string>
+    <string name="proxy_note">Your own IP is used whenever it isn\'t blocked. A proxy YouTube blocks is skipped for 6 hours, one that doesn\'t answer or refuses its login for 15 minutes. The switch back to your own IP waits until a new video starts, because a video only plays from the IP that opened it.</string>
 </resources>

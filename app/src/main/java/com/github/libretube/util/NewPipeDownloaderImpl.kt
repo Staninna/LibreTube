@@ -33,16 +33,7 @@ class NewPipeDownloaderImpl : Downloader() {
                 requestBuilder.addHeader(headerKey, headerValue)
             }
         }
-        var used = NetworkProxy.currentRoute()
-        var response = client.newCall(requestBuilder.build()).execute()
-        // YouTube limits this IP: take the next way out from the proxy list and try again
-        var attempts = 0
-        while (response.code == 429 && attempts++ < NetworkProxy.proxies().size) {
-            response.close()
-            if (!NetworkProxy.reportBlocked(used)) break
-            used = NetworkProxy.currentRoute()
-            response = client.newCall(requestBuilder.build()).execute()
-        }
+        val response = executeWithRotation(requestBuilder.build())
 
         return when (response.code) {
             429 -> {
@@ -60,6 +51,32 @@ class NewPipeDownloaderImpl : Downloader() {
                     response.request.url.toString()
                 )
             }
+        }
+    }
+
+    /**
+     * Runs the request, and when the way out fails takes the next one from the proxy list and
+     * tries again: when YouTube limits the IP (HTTP 429), or the proxy doesn't answer or refuses
+     * its login.
+     */
+    private fun executeWithRotation(request: okhttp3.Request): okhttp3.Response {
+        var attempts = 0
+        while (true) {
+            val used = NetworkProxy.currentRoute()
+            val canRetry = attempts++ < NetworkProxy.proxies().size
+            val response = try {
+                client.newCall(request).execute()
+            } catch (e: IOException) {
+                if (canRetry && NetworkProxy.reportProxyDown(used)) continue
+                throw e
+            }
+            val retry = when (response.code) {
+                407 -> canRetry && NetworkProxy.reportProxyDown(used)
+                429 -> canRetry && NetworkProxy.reportBlocked(used)
+                else -> false
+            }
+            if (!retry) return response
+            response.close()
         }
     }
 

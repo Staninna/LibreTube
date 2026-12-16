@@ -2,17 +2,26 @@ package com.github.libretube.helpers
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.github.libretube.LibreTubeApp
+import com.github.libretube.api.JsonHelper
 import com.github.libretube.constants.PreferenceKeys
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ConnectionPool
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.net.Authenticator
 import java.net.InetSocketAddress
@@ -41,6 +50,7 @@ object NetworkProxy {
     private const val STATE_CURRENT = "current"
     private const val STATE_BLOCKED_PREFIX = "blocked_"
     private val PROXY_COOLDOWN = TimeUnit.HOURS.toMillis(6)
+    private val PROXY_DOWN = TimeUnit.MINUTES.toMillis(15)
     private const val DEFAULT_DIRECT_RETRY_MINUTES = "60"
     const val DIRECT_RETRY_NEVER = "never"
 
@@ -50,6 +60,14 @@ object NetworkProxy {
     private var state: SharedPreferences? = null
     private var currentKey = ProxyRotation.DIRECT
     private val blockedUntil = mutableMapOf<String, Long>()
+
+    /**
+     * Goes up whenever the way out changes. YouTube's anti-bot token is made for one IP, so a
+     * new one is made when this changes (see PoTokenGenerator).
+     */
+    @Volatile
+    var routeGeneration = 0
+        private set
 
     /** The proxy in use, or null for the own IP. Read for every new connection. */
     @Volatile
@@ -79,6 +97,7 @@ object NetworkProxy {
         currentKey = key
         currentProxy = proxies.firstOrNull { it.key == key }
         if (changed) {
+            routeGeneration++
             Log.i(TAG, "now using ${describe(key)}")
             // drop idle connections of the old way; ones in use finish on it
             connectionPool.evictAll()
@@ -120,6 +139,32 @@ object NetworkProxy {
         val next = rotation.choose(currentKey, blockedUntil, now)
         switchTo(next, proxies)
         return next != usedKey && (blockedUntil[next] ?: 0L) <= now
+    }
+
+    /**
+     * The proxy [usedKey] didn't answer, or refused its login. It is skipped for a short while
+     * and the next way is taken. Nothing is marked while the phone itself has no working
+     * connection, since then every proxy would look dead. Returns true when the request is worth
+     * trying again.
+     */
+    fun reportProxyDown(usedKey: String): Boolean = synchronized(lock) {
+        if (usedKey == ProxyRotation.DIRECT || !phoneIsOnline()) return false
+        val proxies = proxies()
+        val now = System.currentTimeMillis()
+        if (usedKey != currentKey) return (blockedUntil[currentKey] ?: 0L) <= now
+
+        blockedUntil[usedKey] = now + PROXY_DOWN
+        Log.w(TAG, "${describe(usedKey)} doesn't answer")
+        val next = rotation(proxies).choose(currentKey, blockedUntil, now)
+        switchTo(next, proxies)
+        return next != usedKey && (blockedUntil[next] ?: 0L) <= now
+    }
+
+    private fun phoneIsOnline(): Boolean {
+        val manager = LibreTubeApp.instance.getSystemService(ConnectivityManager::class.java)
+            ?: return true
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     /** Forgets every block and starts over with the first choice. */
@@ -263,30 +308,58 @@ object NetworkProxy {
 
     // the check in the settings
 
+    sealed interface CheckResult {
+        data object Works : CheckResult
+        data class Blocked(val reason: String) : CheckResult
+        data class Failed(val error: String) : CheckResult
+    }
+
     /**
-     * Tries to reach YouTube through [entry] (null: the own IP). Returns null when it works,
-     * otherwise the error. Call off the main thread.
+     * Asks YouTube for a video through [entry] (null: the own IP), the way a browser does, and
+     * reports whether YouTube lets it play. Call off the main thread.
      */
-    fun test(entry: ProxyEntry?): String? {
+    fun test(entry: ProxyEntry?): CheckResult {
         val client = OkHttpClient.Builder()
             .proxy(entry?.toProxy() ?: Proxy.NO_PROXY)
             .proxyAuthenticator(okHttpAuthenticator)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .build()
-        val request = Request.Builder().url(TEST_URL).build()
+        val request = Request.Builder()
+            .url(TEST_URL)
+            .header("User-Agent", TEST_USER_AGENT)
+            .post(TEST_BODY.toRequestBody("application/json".toMediaType()))
+            .build()
         return try {
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) null else "HTTP ${response.code}"
+                if (!response.isSuccessful) return CheckResult.Failed("HTTP ${response.code}")
+                playability(response.body.string())
             }
         } catch (e: IOException) {
-            e.message ?: e.javaClass.simpleName
+            CheckResult.Failed(e.message ?: e.javaClass.simpleName)
         } finally {
             client.connectionPool.evictAll()
         }
     }
 
-    private const val TEST_URL = "https://www.youtube.com/generate_204"
+    private fun playability(body: String): CheckResult {
+        val status = runCatching {
+            JsonHelper.json.parseToJsonElement(body).jsonObject["playabilityStatus"]?.jsonObject
+        }.getOrNull() ?: return CheckResult.Failed("unexpected answer")
+        val code = status["status"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (code == "OK") return CheckResult.Works
+        val reason = status["reason"]?.jsonPrimitive?.contentOrNull
+        return CheckResult.Blocked(listOfNotNull(code, reason).joinToString(": "))
+    }
+
+    private const val TEST_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+    private const val TEST_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0"
+
+    // "Me at the zoo", the first video on YouTube: public, short and not going anywhere
+    private const val TEST_BODY = """{"context":{"client":{"clientName":"WEB",""" +
+        """"clientVersion":"2.20251201.01.00","hl":"en","gl":"US"}},""" +
+        """"videoId":"jNQXAC9IVRw","contentCheckOk":true,"racyCheckOk":true}"""
 }
 
 /** Every OkHttp client in the app goes through this: the proxy login and the shared connections. */

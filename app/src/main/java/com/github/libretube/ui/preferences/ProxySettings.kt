@@ -138,25 +138,41 @@ class ProxySettings : BasePreferenceFragment() {
             val index = proxies.indexOfFirst { it.key == status.current } + 1
             getString(R.string.proxy_status_proxy, index, proxies.size, status.current)
         }
-        val blocked = status.blocked.entries.sortedBy { it.value }.map { (key, until) ->
-            val time = DateUtils.formatDateTime(
-                requireContext(), until, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+        val lines = mutableListOf(now)
+        status.blocked[ProxyRotation.DIRECT]?.let { until ->
+            lines += getString(R.string.proxy_status_blocked, time(until), getString(R.string.proxy_own_ip))
+        }
+        // one line per proxy would not fit: group them by when they are free again
+        val blockedProxies = status.blocked.filterKeys { it != ProxyRotation.DIRECT }
+        if (blockedProxies.isNotEmpty()) {
+            val soonest = blockedProxies.values.min()
+            lines += resources.getQuantityString(
+                R.plurals.proxy_status_proxies_blocked, proxies.size,
+                blockedProxies.size, proxies.size, time(soonest)
             )
-            getString(R.string.proxy_status_blocked, time, describe(key))
         }
         findPreference<Preference>(PreferenceKeys.PROXY_STATUS)?.summary =
-            (listOf(now) + blocked).joinToString("\n")
+            lines.joinToString("\n")
     }
+
+    private fun time(millis: Long) = DateUtils.formatDateTime(
+        requireContext(), millis, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+    )
 
     /** Checks the own IP and every proxy at the same time; one line each. */
     private suspend fun checkAll(): String = withContext(Dispatchers.IO) {
         val ways = listOf<ProxyEntry?>(null) + NetworkProxy.proxies()
         ways.map { entry -> async { entry to NetworkProxy.test(entry) } }
             .awaitAll()
-            .joinToString("\n") { (entry, error) ->
+            .joinToString("\n") { (entry, result) ->
                 val name = entry?.key ?: getString(R.string.proxy_status_direct)
-                if (error == null) getString(R.string.proxy_test_works, name)
-                else getString(R.string.proxy_test_failed, name, error)
+                when (result) {
+                    NetworkProxy.CheckResult.Works -> getString(R.string.proxy_test_works, name)
+                    is NetworkProxy.CheckResult.Blocked ->
+                        getString(R.string.proxy_test_blocked, name, result.reason)
+                    is NetworkProxy.CheckResult.Failed ->
+                        getString(R.string.proxy_test_failed, name, result.error)
+                }
             }
     }
 }

@@ -20,6 +20,8 @@ class PoTokenGenerator : PoTokenProvider {
     private object WebPoTokenGenLock
     private var webPoTokenVisitorData: String? = null
     private var webPoTokenGenerator: PoTokenWebView? = null
+    // fork: the proxy route the generator was made on; the token only works from that IP
+    private var webPoTokenRouteGeneration = -1
 
     private var poToken: PoTokenResult? = null
 
@@ -42,7 +44,11 @@ class PoTokenGenerator : PoTokenProvider {
     private fun getWebClientPoToken(videoId: String, forceRecreate: Boolean): PoTokenResult {
         val (poTokenGenerator, visitorData, hasBeenRecreated) =
             synchronized(WebPoTokenGenLock) {
-                val shouldRecreate = webPoTokenGenerator == null || forceRecreate || webPoTokenGenerator!!.isExpired()
+                val routeGeneration = com.github.libretube.helpers.NetworkProxy.routeGeneration
+                val shouldRecreate = webPoTokenGenerator == null || forceRecreate ||
+                    webPoTokenGenerator!!.isExpired() ||
+                    webPoTokenRouteGeneration != routeGeneration // fork: new IP, new token
+                webPoTokenRouteGeneration = routeGeneration
 
                 if (shouldRecreate) {
                     val innertubeClientRequestInfo = InnertubeClientRequestInfo.ofWebClient()
