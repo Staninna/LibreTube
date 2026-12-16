@@ -11,18 +11,17 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.github.libretube.LibreTubeApp
-import com.github.libretube.api.JsonHelper
 import com.github.libretube.constants.PreferenceKeys
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ConnectionPool
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.Authenticator
 import java.net.InetSocketAddress
 import java.net.PasswordAuthentication
@@ -308,58 +307,90 @@ object NetworkProxy {
 
     // the check in the settings
 
+    enum class Failure { TIMEOUT, LOGIN, UNREACHABLE, OTHER }
+
     sealed interface CheckResult {
         data object Works : CheckResult
-        data class Blocked(val reason: String) : CheckResult
-        data class Failed(val error: String) : CheckResult
+        data object Blocked : CheckResult
+        data class Failed(val failure: Failure) : CheckResult
     }
 
+    private val checkLock = Any()
+
     /**
-     * Asks YouTube for a video through [entry] (null: the own IP), the way a browser does, and
-     * reports whether YouTube lets it play. Call off the main thread.
+     * Tries every way out (the own IP first, then each proxy) by really opening a test video:
+     * the same fetch the player does, then the first bytes of its audio where YouTube gives a
+     * direct link. The app's traffic follows each way in turn while this runs.
+     *
+     * The results also go into the rotation: a way that works is no longer skipped, a blocked
+     * one is set aside. Call off the main thread; [onProgress] gets (done, total).
      */
-    fun test(entry: ProxyEntry?): CheckResult {
-        val client = OkHttpClient.Builder()
-            .proxy(entry?.toProxy() ?: Proxy.NO_PROXY)
-            .proxyAuthenticator(okHttpAuthenticator)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .build()
-        val request = Request.Builder()
-            .url(TEST_URL)
-            .header("User-Agent", TEST_USER_AGENT)
-            .post(TEST_BODY.toRequestBody("application/json".toMediaType()))
-            .build()
-        return try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return CheckResult.Failed("HTTP ${response.code}")
-                playability(response.body.string())
+    fun checkAll(onProgress: (Int, Int) -> Unit = { _, _ -> }): List<Pair<String, CheckResult>> =
+        synchronized(checkLock) {
+            val proxies = proxies()
+            val keys = listOf(ProxyRotation.DIRECT) + proxies.map { it.key }
+            val results = keys.mapIndexed { index, key ->
+                onProgress(index + 1, keys.size)
+                synchronized(lock) { switchTo(key, proxies) }
+                key to playTestVideo()
             }
-        } catch (e: IOException) {
-            CheckResult.Failed(e.message ?: e.javaClass.simpleName)
-        } finally {
-            client.connectionPool.evictAll()
+
+            synchronized(lock) {
+                val now = System.currentTimeMillis()
+                val rotation = rotation(proxies)
+                for ((key, result) in results) when (result) {
+                    CheckResult.Works -> blockedUntil.remove(key)
+                    CheckResult.Blocked -> blockedUntil[key] = rotation.blockUntil(key, now)
+                    is CheckResult.Failed ->
+                        if (key != ProxyRotation.DIRECT && phoneIsOnline()) blockedUntil[key] = now + PROXY_DOWN
+                }
+                switchTo(rotation.choose(currentKey, blockedUntil, now), proxies)
+            }
+            results
+        }
+
+    private fun playTestVideo(): CheckResult = try {
+        val info = StreamInfo.getInfo(TEST_VIDEO_URL)
+        val directUrl = (info.audioStreams + info.videoStreams)
+            .firstOrNull { it.isUrl && !it.content.startsWith("sabr://") }
+            ?.content
+        if (directUrl == null) CheckResult.Works else downloadStart(directUrl)
+    } catch (e: Exception) {
+        when {
+            isIpBlock(e) -> CheckResult.Blocked
+            else -> CheckResult.Failed(failureOf(e))
         }
     }
 
-    private fun playability(body: String): CheckResult {
-        val status = runCatching {
-            JsonHelper.json.parseToJsonElement(body).jsonObject["playabilityStatus"]?.jsonObject
-        }.getOrNull() ?: return CheckResult.Failed("unexpected answer")
-        val code = status["status"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        if (code == "OK") return CheckResult.Works
-        val reason = status["reason"]?.jsonPrimitive?.contentOrNull
-        return CheckResult.Blocked(listOfNotNull(code, reason).joinToString(": "))
+    /** Downloads the first bytes of a video file, the way the player starts. */
+    private fun downloadStart(url: String): CheckResult {
+        val request = Request.Builder().url(url).header("Range", "bytes=0-4095").build()
+        return playerClient.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> CheckResult.Works
+                response.code == 403 || response.code == 429 -> CheckResult.Blocked
+                else -> CheckResult.Failed(Failure.OTHER)
+            }
+        }
     }
 
-    private const val TEST_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
-    private const val TEST_USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0"
+    private fun failureOf(e: Throwable): Failure {
+        var cause: Throwable? = e
+        while (cause != null) {
+            when {
+                cause is SocketTimeoutException -> return Failure.TIMEOUT
+                cause.message?.contains("authenticate", ignoreCase = true) == true ||
+                    cause.message?.contains("407") == true -> return Failure.LOGIN
+                cause is ConnectException || cause is UnknownHostException ||
+                    cause is NoRouteToHostException -> return Failure.UNREACHABLE
+            }
+            cause = cause.cause
+        }
+        return Failure.OTHER
+    }
 
     // "Me at the zoo", the first video on YouTube: public, short and not going anywhere
-    private const val TEST_BODY = """{"context":{"client":{"clientName":"WEB",""" +
-        """"clientVersion":"2.20251201.01.00","hl":"en","gl":"US"}},""" +
-        """"videoId":"jNQXAC9IVRw","contentCheckOk":true,"racyCheckOk":true}"""
+    private const val TEST_VIDEO_URL = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 }
 
 /** Every OkHttp client in the app goes through this: the proxy login and the shared connections. */

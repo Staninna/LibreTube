@@ -15,8 +15,6 @@ import com.github.libretube.helpers.ProxyRotation
 import com.github.libretube.ui.base.BasePreferenceFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -72,19 +70,42 @@ class ProxySettings : BasePreferenceFragment() {
         val test = findPreference<Preference>(PreferenceKeys.PROXY_TEST)
         test?.setOnPreferenceClickListener {
             test.isEnabled = false
-            test.summary = getString(R.string.proxy_testing)
             lifecycleScope.launch {
-                val results = checkAll()
+                val results = withContext(Dispatchers.IO) {
+                    NetworkProxy.checkAll { done, total ->
+                        lifecycleScope.launch(Dispatchers.Main) {
+                            test.summary = getString(R.string.proxy_testing_progress, done, total)
+                        }
+                    }
+                }
                 test.isEnabled = true
                 test.summary = getString(R.string.proxy_test_summary)
+                updateStatus()
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.proxy_test)
-                    .setMessage(results + "\n\n" + getString(R.string.proxy_test_note))
+                    .setMessage(results.joinToString("\n") { (key, result) -> describeResult(key, result) })
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
             true
         }
+    }
+
+    private fun describeResult(key: String, result: NetworkProxy.CheckResult): String {
+        val name = if (key == ProxyRotation.DIRECT) getString(R.string.proxy_status_direct) else key
+        val text = when (result) {
+            NetworkProxy.CheckResult.Works -> getString(R.string.proxy_test_works)
+            NetworkProxy.CheckResult.Blocked -> getString(R.string.proxy_test_blocked)
+            is NetworkProxy.CheckResult.Failed -> getString(
+                when (result.failure) {
+                    NetworkProxy.Failure.TIMEOUT -> R.string.proxy_test_timeout
+                    NetworkProxy.Failure.LOGIN -> R.string.proxy_test_login
+                    NetworkProxy.Failure.UNREACHABLE -> R.string.proxy_test_unreachable
+                    NetworkProxy.Failure.OTHER -> R.string.proxy_test_other
+                }
+            )
+        }
+        return "$name: $text"
     }
 
     override fun onResume() {
@@ -158,21 +179,4 @@ class ProxySettings : BasePreferenceFragment() {
     private fun time(millis: Long) = DateUtils.formatDateTime(
         requireContext(), millis, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
     )
-
-    /** Checks the own IP and every proxy at the same time; one line each. */
-    private suspend fun checkAll(): String = withContext(Dispatchers.IO) {
-        val ways = listOf<ProxyEntry?>(null) + NetworkProxy.proxies()
-        ways.map { entry -> async { entry to NetworkProxy.test(entry) } }
-            .awaitAll()
-            .joinToString("\n") { (entry, result) ->
-                val name = entry?.key ?: getString(R.string.proxy_status_direct)
-                when (result) {
-                    NetworkProxy.CheckResult.Works -> getString(R.string.proxy_test_works, name)
-                    is NetworkProxy.CheckResult.Blocked ->
-                        getString(R.string.proxy_test_blocked, name, result.reason)
-                    is NetworkProxy.CheckResult.Failed ->
-                        getString(R.string.proxy_test_failed, name, result.error)
-                }
-            }
-    }
 }

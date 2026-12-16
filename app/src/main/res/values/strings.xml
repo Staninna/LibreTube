@@ -589,6 +589,8 @@
     <string name="comment_verified">Verified</string>
     <string name="comment_pinned">Pinned</string>
     <string name="proxy">Proxy</string>
+    <string name="ip_blocked_no_proxies">YouTube is blocking your IP address for now. Try again later, switch between Wi-Fi and mobile data, or add proxies in Settings > Proxy.</string>
+    <string name="ip_blocked_all_proxies">YouTube is blocking your IP address and every proxy in your list for now. Try again later, or check your proxies in Settings > Proxy.</string>
     <string name="proxy_summary">Send traffic through proxies when YouTube blocks your IP</string>
     <string name="proxy_enabled">Use proxies</string>
     <string name="proxy_enabled_summary">When YouTube blocks the IP in use, LibreTube switches to the next proxy in the list. Search, feeds, playback and downloads all go through it.</string>
@@ -622,11 +624,13 @@
     <string name="proxy_reset">Forget blocks</string>
     <string name="proxy_reset_summary">Treat every IP as unblocked and start again with the first choice</string>
     <string name="proxy_test">Check proxies</string>
-    <string name="proxy_test_summary">Check that YouTube can be reached through each proxy and your own IP</string>
-    <string name="proxy_testing">Checking…</string>
-    <string name="proxy_test_works">%1$s: works</string>
-    <string name="proxy_test_blocked">%1$s: blocked by YouTube (%2$s)</string>
-    <string name="proxy_test_failed">%1$s: no connection (%2$s)</string>
-    <string name="proxy_test_note">Each proxy asks YouTube for a video the way a web browser does. The app itself asks the way a phone app does, so now and then YouTube treats the two differently.</string>
+    <string name="proxy_test_summary">Open a test video through your own IP and each proxy, and see which work</string>
+    <string name="proxy_testing_progress">Checking %1$d of %2$d…</string>
+    <string name="proxy_test_works">works</string>
+    <string name="proxy_test_blocked">blocked by YouTube</string>
+    <string name="proxy_test_timeout">no answer</string>
+    <string name="proxy_test_login">login refused</string>
+    <string name="proxy_test_unreachable">can\'t be reached</string>
+    <string name="proxy_test_other">the video didn\'t load</string>
     <string name="proxy_note">Your own IP is used whenever it isn\'t blocked. A proxy YouTube blocks is skipped for 6 hours, one that doesn\'t answer or refuses its login for 15 minutes. The switch back to your own IP waits until a new video starts, because a video only plays from the IP that opened it.</string>
 </resources>

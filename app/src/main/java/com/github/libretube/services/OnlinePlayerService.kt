@@ -143,7 +143,15 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 } catch (e: Exception) {
                     Log.e(TAG(), e.stackTraceToString())
 
-                    val message = e.localizedMessage.orEmpty()
+                    // fork: a plain explanation instead of YouTube's raw error when the IP is blocked
+                    val message = if (com.github.libretube.helpers.isIpBlock(e)) {
+                        getString(
+                            if (com.github.libretube.helpers.NetworkProxy.proxies().isEmpty()) R.string.ip_blocked_no_proxies
+                            else R.string.ip_blocked_all_proxies
+                        )
+                    } else {
+                        e.localizedMessage.orEmpty()
+                    }
                     val errorCode = when (e) {
                         is ContentNotAvailableException -> CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
                         else -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
