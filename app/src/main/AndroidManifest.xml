@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- fork: casting finds TVs on the Wi-Fi network and keeps Wi-Fi awake while it serves the video -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- fork: exact alarms for "notify me when it starts", so checks fire on time while idle -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -443,6 +446,12 @@
             </intent-filter>
 
         </service>
+
+        <!-- fork: serves the video to the TV while casting -->
+        <service
+            android:name=".cast.CastService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".services.OnClearFromRecentService"

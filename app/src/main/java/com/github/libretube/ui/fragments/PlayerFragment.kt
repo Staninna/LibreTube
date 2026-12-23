@@ -307,6 +307,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 this@PlayerFragment.streams = streams
                 viewModel.segments.postValue(emptyList())
                 updatePlayerView()
+                com.github.libretube.cast.CastUi.onVideoLoaded(this@PlayerFragment, mediaMetadata.extras?.getString(IntentData.videoId), streams, playerController) // fork: while casting, the video goes to the TV
             }
         }
 
@@ -772,6 +773,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         playerControlsBinding.skipNext.setOnClickListener {
             PlayingQueue.getNext()?.let { next -> playVideo(next) }
         }
+
+        // fork: cast to a Chromecast or DLNA TV
+        com.github.libretube.cast.CastUi.attach(this, playerControlsBinding.cast, { if (::playerController.isInitialized) playerController else null }, { if (::videoId.isInitialized) videoId else null }, { if (::streams.isInitialized) streams else null }, { PlayingQueue.getNext()?.let { next -> playVideo(next) } })
 
         binding.relPlayerDownload.setOnClickListener {
             if (!this::streams.isInitialized) return@setOnClickListener

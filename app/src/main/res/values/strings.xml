@@ -633,4 +633,25 @@
     <string name="proxy_test_unreachable">can\'t be reached</string>
     <string name="proxy_test_other">the video didn\'t load</string>
     <string name="proxy_note">Your own IP is used whenever it isn\'t blocked. A proxy YouTube blocks is skipped for 6 hours, one that doesn\'t answer or refuses its login for 15 minutes. The switch back to your own IP waits until a new video starts, because a video only plays from the IP that opened it.</string>
+    <!-- casting to a TV -->
+    <string name="cast">Cast</string>
+    <string name="cast_to">Cast to a TV</string>
+    <string name="cast_searching">Looking for Chromecasts and TVs on your Wi-Fi…</string>
+    <string name="cast_none_found">No TV found yet. Check that the TV is on and on the same Wi-Fi as this phone.</string>
+    <string name="cast_kind_chromecast">Chromecast</string>
+    <string name="cast_kind_dlna">Smart TV (DLNA)</string>
+    <string name="cast_casting_to">Casting to %1$s</string>
+    <string name="cast_connecting">Connecting to %1$s…</string>
+    <string name="cast_buffering">Loading on the TV…</string>
+    <string name="cast_paused_on_tv">Paused on the TV</string>
+    <string name="cast_ended">Finished on the TV</string>
+    <string name="cast_play">Play</string>
+    <string name="cast_stop">Stop casting</string>
+    <string name="cast_volume">TV volume</string>
+    <string name="cast_note">The video goes through this phone, so keep it on the same Wi-Fi as the TV until you stop casting.</string>
+    <string name="cast_failed">Couldn\'t cast the video: %1$s</string>
+    <string name="cast_no_livestreams">Livestreams can\'t be cast yet.</string>
+    <string name="cast_no_formats">This video has no stream the TV can play.</string>
+    <string name="cast_connection_lost">Lost the connection to the TV.</string>
+    <string name="cast_tv_error">The TV couldn\'t play the video.</string>
 </resources>

@@ -101,6 +101,17 @@
                     android:visibility="gone"
                     app:tint="@android:color/white" />
 
+                <!-- fork: cast to a TV, shown by the online player -->
+                <ImageButton
+                    android:id="@+id/cast"
+                    style="@style/PlayerControlTop"
+                    android:layout_marginEnd="2dp"
+                    android:src="@drawable/ic_cast"
+                    android:tooltipText="@string/cast"
+                    android:contentDescription="@string/cast"
+                    android:visibility="gone"
+                    app:tint="@android:color/white" />
+
                 <ImageButton
                     android:id="@+id/queue_toggle"
                     style="@style/PlayerControlTop"

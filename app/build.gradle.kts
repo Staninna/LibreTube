@@ -188,6 +188,7 @@ dependencies {
 
     /* Testing */
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.tls) // fork: a fake Chromecast in the tests
 }
 
 //TODO: exclude from release protobuf
