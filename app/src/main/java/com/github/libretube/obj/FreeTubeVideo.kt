@@ -10,5 +10,8 @@ data class FreeTubeVideo(
     val authorId: String,
     val lengthSeconds: Long,
     val type: String = "video",
-    val timeAdded: Long,
+    // fork: optional, so playlists exported before this field existed still import
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault
+    val timeAdded: Long = 0,
 )
