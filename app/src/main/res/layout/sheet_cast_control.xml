@@ -1,151 +1,211 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="20dp"
-    android:paddingBottom="20dp">
-
-    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-    <TextView
-        android:id="@+id/cast_device"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:drawablePadding="10dp"
-        android:gravity="center_vertical"
-        android:textColor="?colorPrimary"
-        android:textSize="14sp"
-        app:drawableStartCompat="@drawable/ic_cast_connected"
-        app:drawableTint="?colorPrimary"
-        tools:text="Casting to Living room TV" />
-
-    <TextView
-        android:id="@+id/cast_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="@color/text_on_primary_or_default"
-        android:textSize="18sp"
-        tools:text="A video title" />
-
-    <TextView
-        android:id="@+id/cast_state"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:alpha="0.7"
-        android:textSize="13sp"
-        tools:text="Loading on the TV…" />
-
-    <com.google.android.material.slider.Slider
-        android:id="@+id/cast_position"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:valueFrom="0"
-        android:valueTo="1"
-        app:labelBehavior="gone" />
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingBottom="24dp">
 
-        <TextView
-            android:id="@+id/cast_time"
-            android:layout_width="0dp"
+        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cast_artwork"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="13sp"
-            tools:text="1:23" />
+            android:layout_marginBottom="20dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/cast_thumbnail"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="?colorSurfaceContainerHighest"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop"
+                app:layout_constraintDimensionRatio="16:9"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.ExtraLarge"
+                tools:src="@tools:sample/backgrounds/scenic" />
+
+            <com.google.android.material.loadingindicator.LoadingIndicator
+                android:id="@+id/cast_loading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="@id/cast_thumbnail"
+                app:layout_constraintEnd_toEndOf="@id/cast_thumbnail"
+                app:layout_constraintStart_toStartOf="@id/cast_thumbnail"
+                app:layout_constraintTop_toTopOf="@id/cast_thumbnail" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
 
         <TextView
-            android:id="@+id/cast_duration"
+            android:id="@+id/cast_device"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="13sp"
-            tools:text="10:00" />
+            android:drawablePadding="8dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:textAppearance="?textAppearanceLabelLarge"
+            android:textColor="?colorPrimary"
+            app:drawableStartCompat="@drawable/ic_cast_connected"
+            app:drawableTint="?colorPrimary"
+            tools:text="Casting to Living room TV" />
 
-    </LinearLayout>
+        <TextView
+            android:id="@+id/cast_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textAppearance="?textAppearanceTitleLarge"
+            android:textColor="?colorOnSurface"
+            tools:text="A video title" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/cast_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?textAppearanceBodyMedium"
+            android:textColor="?colorOnSurfaceVariant"
+            tools:text="Loading on the TV…" />
 
-        <ImageButton
-            android:id="@+id/cast_rewind"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="?selectableItemBackgroundBorderless"
-            android:contentDescription="@string/rewind"
-            android:src="@drawable/ic_rewind_md" />
+        <!-- sliders keep room around their track: the negative margins line it up with the text -->
+        <com.google.android.material.slider.Slider
+            android:id="@+id/cast_position"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-14dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="-14dp"
+            android:contentDescription="@string/cast_position"
+            android:valueFrom="0"
+            android:valueTo="1"
+            app:labelBehavior="gone" />
 
-        <ImageButton
-            android:id="@+id/cast_play_pause"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginHorizontal="24dp"
-            android:background="?selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cast_play"
-            android:scaleType="fitCenter"
-            android:padding="8dp"
-            android:src="@drawable/ic_play_filled" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/cast_forward"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="?selectableItemBackgroundBorderless"
-            android:contentDescription="@string/forward"
-            android:src="@drawable/ic_forward_md" />
+            <TextView
+                android:id="@+id/cast_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="?textAppearanceLabelMedium"
+                android:textColor="?colorOnSurfaceVariant"
+                tools:text="1:23" />
 
-    </LinearLayout>
+            <TextView
+                android:id="@+id/cast_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="?textAppearanceLabelMedium"
+                android:textColor="?colorOnSurfaceVariant"
+                tools:text="10:00" />
 
-    <LinearLayout
-        android:id="@+id/cast_volume_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        </LinearLayout>
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="12dp"
-            android:contentDescription="@string/cast_volume"
-            android:src="@drawable/ic_volume_up" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cast_rewind"
+                style="?materialIconButtonFilledTonalStyle"
+                android:layout_width="0dp"
+                android:layout_height="80dp"
+                android:layout_weight="2"
+                android:contentDescription="@string/rewind"
+                android:gravity="center"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                app:icon="@drawable/ic_rewind_md"
+                app:iconGravity="textStart"
+                app:iconSize="32dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cast_play_pause"
+                style="?materialIconButtonFilledStyle"
+                android:layout_width="0dp"
+                android:layout_height="80dp"
+                android:layout_weight="3"
+                android:layout_marginHorizontal="8dp"
+                android:contentDescription="@string/cast_play"
+                android:gravity="center"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart"
+                app:iconSize="44dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cast_forward"
+                style="?materialIconButtonFilledTonalStyle"
+                android:layout_width="0dp"
+                android:layout_height="80dp"
+                android:layout_weight="2"
+                android:contentDescription="@string/forward"
+                android:gravity="center"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                app:icon="@drawable/ic_forward_md"
+                app:iconGravity="textStart"
+                app:iconSize="32dp" />
+
+        </LinearLayout>
 
         <com.google.android.material.slider.Slider
             android:id="@+id/cast_volume"
-            android:layout_width="0dp"
+            style="@style/Widget.Material3Expressive.Slider.Medium"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginStart="-21dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="-21dp"
             android:contentDescription="@string/cast_volume"
+            android:stepSize="1"
             android:valueFrom="0"
             android:valueTo="100"
-            android:stepSize="1"
-            app:labelBehavior="gone" />
+            app:labelBehavior="gone"
+            app:tickVisible="false"
+            app:trackIconActiveColor="?colorOnPrimary"
+            app:trackIconInactiveColor="?colorOnSecondaryContainer" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cast_stop"
+            style="?materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/cast_stop"
+            app:icon="@drawable/ic_stop"
+            app:iconGravity="textStart" />
 
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/cast_stop"
-        style="@style/Widget.Material3.Button.TonalButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/cast_stop"
-        app:icon="@drawable/ic_stop" />
-
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

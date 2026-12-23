@@ -647,6 +647,7 @@
     <string name="cast_ended">Finished on the TV</string>
     <string name="cast_play">Play</string>
     <string name="cast_stop">Stop casting</string>
+    <string name="cast_position">Position in the video</string>
     <string name="cast_volume">TV volume</string>
     <string name="cast_note">The video goes through this phone, so keep it on the same Wi-Fi as the TV until you stop casting.</string>
     <string name="cast_failed">Couldn\'t cast the video: %1$s</string>

@@ -31,13 +31,13 @@ object CastUi {
             if (CastManager.isCasting) {
                 CastControlSheet().show(fragment.childFragmentManager, null)
             } else if (streams() != null) {
-                CastDevicesDialog().show(fragment.childFragmentManager, null)
+                CastDevicesSheet().show(fragment.childFragmentManager, null)
             }
         }
 
         val owner = fragment.viewLifecycleOwner
-        fragment.childFragmentManager.setFragmentResultListener(CastDevicesDialog.REQUEST_KEY, owner) { _, result ->
-            val device = CastDevicesDialog.known[result.getString(CastDevicesDialog.DEVICE_ID)]
+        fragment.childFragmentManager.setFragmentResultListener(CastDevicesSheet.REQUEST_KEY, owner) { _, result ->
+            val device = CastDevicesSheet.known[result.getString(CastDevicesSheet.DEVICE_ID)]
             val id = videoId()
             val current = streams()
             if (device == null || id == null || current == null) return@setFragmentResultListener

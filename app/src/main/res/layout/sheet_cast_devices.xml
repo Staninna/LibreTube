@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="24dp">
+
+        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="24dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/cast_to"
+                android:textAppearance="?textAppearanceHeadlineSmall"
+                android:textColor="?colorOnSurface" />
+
+            <com.google.android.material.loadingindicator.LoadingIndicator
+                android:id="@+id/cast_searching_more"
+                style="@style/Widget.Material3.LoadingIndicator"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/cast_searching"
+                android:visibility="gone"
+                app:indicatorSize="32dp" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/cast_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:minHeight="188dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="40dp"
+            android:paddingVertical="24dp">
+
+            <com.google.android.material.loadingindicator.LoadingIndicator
+                android:id="@+id/cast_searching"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:importantForAccessibility="no"
+                app:containerHeight="64dp"
+                app:containerWidth="64dp"
+                app:indicatorSize="48dp" />
+
+            <ImageView
+                android:id="@+id/cast_none_icon"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/cast_icon_circle"
+                android:importantForAccessibility="no"
+                android:padding="18dp"
+                android:src="@drawable/ic_no_wifi"
+                android:visibility="gone"
+                app:tint="?colorOnSecondaryContainer" />
+
+            <TextView
+                android:id="@+id/cast_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="@string/cast_searching"
+                android:textAppearance="?textAppearanceBodyLarge"
+                android:textColor="?colorOnSurface" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/cast_devices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingHorizontal="24dp"
+            android:text="@string/cast_note"
+            android:textAppearance="?textAppearanceBodySmall"
+            android:textColor="?colorOnSurfaceVariant" />
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>
