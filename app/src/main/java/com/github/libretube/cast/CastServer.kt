@@ -12,6 +12,7 @@ import java.net.SocketException
 import java.security.SecureRandom
 import java.util.Collections
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * A small HTTP server on the phone that serves the video being cast to the TV, with range
@@ -38,7 +39,12 @@ class CastServer {
                 try {
                     val client = socket.accept()
                     clients.add(client)
-                    pool.execute { serve(client) }
+                    try {
+                        pool.execute { serve(client) }
+                    } catch (e: RejectedExecutionException) {
+                        // the cast ended while the TV connected
+                        client.close()
+                    }
                 } catch (e: IOException) {
                     if (!socket.isClosed) Log.w(TAG, "accept failed", e)
                 }

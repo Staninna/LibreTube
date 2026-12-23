@@ -51,7 +51,8 @@ class MuxedStream private constructor(
         }
         var index = mux.pieceAt(position)
         while (position <= to && index in mux.pieces.indices) {
-            prefetch(index + 1, PREFETCH)
+            // this piece first, so a start or a seek doesn't wait for the ones after it
+            prefetch(index, 1 + PREFETCH)
             val piece = mux.pieces[index]
             val data = piece(index)
             val start = (position - piece.offset).toInt()
@@ -86,6 +87,7 @@ class MuxedStream private constructor(
 
     // called while holding the lock
     private fun submit(index: Int): Future<ByteArray> {
+        if (closed) throw IOException("closed")
         val piece = mux.pieces[index]
         val header = headers[piece.track]
         val future = fetchers[piece.track].submit<ByteArray> {
@@ -115,9 +117,11 @@ class MuxedStream private constructor(
     }
 
     fun close() {
-        closed = true
-        fetchers.forEach { it.shutdownNow() }
         synchronized(this) {
+            closed = true
+            fetchers.forEach { it.shutdownNow() }
+            // a TV may still wait for a fetch that never ran
+            pending.values.forEach { it.cancel(true) }
             cache.clear()
             pending.clear()
         }

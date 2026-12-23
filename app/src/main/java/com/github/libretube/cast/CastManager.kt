@@ -2,7 +2,6 @@ package com.github.libretube.cast
 
 import android.content.Context
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.github.libretube.R
 import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.obj.PipedStream
@@ -96,7 +95,7 @@ object CastManager {
             durationMs = info.duration * 1000,
             positionMs = startMs,
         )
-        ContextCompat.startForegroundService(appContext, CastService.intent(appContext))
+        CastService.start(appContext)
 
         loadJob?.cancel()
         pollJob?.cancel()

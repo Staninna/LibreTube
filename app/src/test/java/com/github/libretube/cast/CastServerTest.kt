@@ -10,7 +10,10 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
+import java.net.Socket
 import java.net.URL
+import java.util.Collections
+import kotlin.concurrent.thread
 
 class CastServerTest {
     private val invalid = -1L to -1L
@@ -70,5 +73,26 @@ class CastServerTest {
             server.close()
             stream.close()
         }
+    }
+
+    /** An exception that leaves a thread of the server would crash the app. */
+    @Test
+    fun stoppingWhileTheTvConnectsCrashesNothing() {
+        val crashes = Collections.synchronizedList(mutableListOf<Throwable>())
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crashes.add(e) }
+        try {
+            repeat(300) {
+                val server = CastServer()
+                val port = server.port
+                val tv = thread { repeat(4) { runCatching { Socket("127.0.0.1", port).close() } } }
+                server.close()
+                tv.join()
+            }
+            Thread.sleep(200)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        assertEquals(emptyList<Throwable>(), crashes)
     }
 }

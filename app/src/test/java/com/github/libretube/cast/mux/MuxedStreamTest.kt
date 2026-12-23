@@ -2,10 +2,17 @@ package com.github.libretube.cast.mux
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * The fixtures are fragmented MP4 files laid out like YouTube's streams (ftyp, moov, sidx, then
@@ -123,6 +130,35 @@ class MuxedStreamTest {
     }
 
     /** Writes the muxed file to build/cast-mux for a manual check, e.g. `ffmpeg -i … -f null -`. */
+    @Test
+    fun closingWhileTheTvReadsEndsTheReadWithAnIOException() {
+        val stream = MuxedStream.open(video, audio)
+        val closesOnFirstWrite = object : OutputStream() {
+            override fun write(b: Int) = stream.close()
+            override fun write(b: ByteArray, off: Int, len: Int) = stream.close()
+        }
+        assertThrows(IOException::class.java) { stream.write(0, stream.length - 1, closesOnFirstWrite) }
+    }
+
+    @Test
+    fun closingEndsAReadThatWaitsForASegment() {
+        val fetching = CountDownLatch(1)
+        val stuck = object : SegmentSource {
+            override fun header() = video.header()
+            override fun segment(index: Int, startMs: Long): ByteArray {
+                fetching.countDown()
+                Thread.sleep(60_000)
+                throw IOException()
+            }
+        }
+        val stream = MuxedStream.open(stuck, audio)
+        val reader = thread(isDaemon = true) { runCatching { whole(stream) } }
+        assertTrue(fetching.await(5, TimeUnit.SECONDS))
+        stream.close()
+        reader.join(5_000)
+        assertFalse("the read still waits", reader.isAlive)
+    }
+
     @Test
     fun writeForManualCheck() {
         val dir = File("build/cast-mux").apply { mkdirs() }

@@ -10,6 +10,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -32,7 +33,7 @@ class CastService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
-    private var started = false
+    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,7 +55,7 @@ class CastService : Service() {
                 .distinctUntilChanged()
                 .collect { info ->
                     if (info == null) {
-                        if (started) stopSelf()
+                        stopWhenIdle()
                     } else {
                         showNotification(info.first, info.second, info.third)
                     }
@@ -63,16 +64,21 @@ class CastService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // a foreground service must show its notification right away
-        val session = CastManager.session.value
-        showNotification(session?.title.orEmpty(), session?.device?.name.orEmpty(), false)
-        started = true
+        lastStartId = startId
+        CastManager.session.value?.let {
+            showNotification(it.title, it.device.name, it.state == RemoteState.PLAYING)
+        }
         when (intent?.action) {
             ACTION_TOGGLE -> CastManager.togglePlay()
             ACTION_STOP -> CastManager.stop()
         }
-        if (session == null && intent?.action == null) stopSelf()
+        if (!CastManager.isCasting) stopWhenIdle()
         return START_NOT_STICKY
+    }
+
+    /** Stops the service, unless a next cast already asked for it. */
+    private fun stopWhenIdle() {
+        if (lastStartId != 0) stopSelf(lastStartId)
     }
 
     @SuppressLint("MissingPermission")
@@ -98,10 +104,15 @@ class CastService : Service() {
             )
             .addAction(R.drawable.ic_stop, getString(R.string.cast_stop), action(ACTION_STOP))
             .build()
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
-        )
+        try {
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, notification,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
+            )
+        } catch (e: IllegalStateException) {
+            // the app went to the background right after the cast started
+            Log.w(TAG, "can't run in the foreground", e)
+        }
     }
 
     private fun action(action: String) = PendingIntent.getService(
@@ -118,12 +129,26 @@ class CastService : Service() {
     }
 
     companion object {
+        private const val TAG = "CastService"
         private const val NOTIFICATION_ID = 7_301
         private const val ACTION_TOGGLE = "com.github.libretube.cast.TOGGLE"
         private const val ACTION_STOP = "com.github.libretube.cast.STOP"
         /** A cast can run for hours; the lock is let go when the cast ends. */
         private const val MAX_LOCK_MS = 6 * 60 * 60 * 1000L
 
-        fun intent(context: Context) = Intent(context, CastService::class.java)
+        private fun intent(context: Context) = Intent(context, CastService::class.java)
+
+        /**
+         * Casts start from the open app or while this service already runs, so a plain start is
+         * allowed. `startForegroundService` would crash the app when the cast ends, or the phone
+         * is too slow, before the notification shows.
+         */
+        fun start(context: Context) {
+            try {
+                context.startService(intent(context))
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "can't start in the background", e)
+            }
+        }
     }
 }
