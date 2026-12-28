@@ -6,6 +6,9 @@ sealed class DownloadStatus {
 
     object Paused : DownloadStatus()
 
+    /** fork: lost its connection, goes on by itself on Wi-Fi */
+    object Waiting : DownloadStatus()
+
     object Stopped : DownloadStatus()
 
     data class Progress(

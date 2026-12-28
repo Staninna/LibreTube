@@ -12,6 +12,8 @@ import com.github.libretube.player.manifest.SabrManifest
 import com.github.libretube.player.parser.PlaybackRequest
 import com.github.libretube.player.parser.SabrClient
 import com.github.libretube.player.parser.Segment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okio.BufferedSink
 
 data class SabrDownloaderHandle(
@@ -46,7 +48,11 @@ class SabrDownloadProvider(
     ): DownloadProgressResult {
         var currentPositionMillis = item.currentDownloadPositionMillis ?: 0L
 
-        if (downloadHandle.initSegment == null) {
+        // fork: a paused download goes on behind what the file already has, instead of writing the
+        // video from its start behind it
+        val isResuming = downloadHandle.nextSegmentNumber == 0L && currentPositionMillis > 0L
+
+        if (downloadHandle.initSegment == null && !isResuming) {
             val initRequest = PlaybackRequest.initRequest(
                 format = downloadHandle.streamRepresentation.formatId(),
                 playerPosition = currentPositionMillis,
@@ -70,12 +76,15 @@ class SabrDownloadProvider(
             playbackSpeed = 1f,
             bufferedSegments = emptyList()
         )
-        val segment = downloadHandle.sabrClient.getNextSegment(request)
-            ?: return DownloadProgressResult.Failed
+        val segment = with(downloadHandle.sabrClient) {
+            if (isResuming) getSegmentAtStartTime(request) else getNextSegment(request)
+        } ?: return DownloadProgressResult.Failed
 
         for (chunk in segment.data) {
             sink.write(chunk)
         }
+        // fork: the position below must never be ahead of what is in the file
+        withContext(Dispatchers.IO) { sink.flush() }
 
         downloadHandle.nextSegmentNumber = segment.sequenceNumber + 1
         currentPositionMillis += segment.duration

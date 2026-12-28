@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -72,10 +73,13 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.buffer
 import okio.sink
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
@@ -111,27 +115,44 @@ class DownloadService : LifecycleService() {
         super.onCreate()
         IS_DOWNLOAD_RUNNING = true
         notifyForeground()
+        getSystemService<ConnectivityManager>()?.registerDefaultNetworkCallback(networkCallback)
         sendBroadcast(Intent(ACTION_SERVICE_STARTED))
     }
 
+    private val waitList = DownloadWaitList() // fork
+    private val refusedDownloads = ConcurrentHashMap.newKeySet<Int>()
+    private val activeJobs = ConcurrentHashMap.newKeySet<Int>()
+    private val videosBeingAdded = AtomicInteger()
+    private var retryJob: Job? = null
+
     /**
      * Listen for network changes and pause the download if the network connection becomes metered
+     *
+     * fork: registered once, and what it paused goes on when the unmetered connection is back.
      */
-    fun registerNetworkChangedCallback() {
-        val connectivityManager = getSystemService<ConnectivityManager>()
-        connectivityManager?.registerDefaultNetworkCallback(object :
-            ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                super.onAvailable(network)
-
-                // pause all downloads when switching to an unmetered connection
-                if (NetworkHelper.isNetworkMetered(this@DownloadService)) {
-                    for (download in downloadQueue.keyIterator()) {
-                        pause(download)
-                    }
-                }
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val change = waitList.onConnection(
+                network,
+                metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            )
+            when (change) {
+                DownloadWaitList.Change.CARRY_ON -> if (waitList.hasWaiting()) resumeWaiting()
+                DownloadWaitList.Change.STOP_RUNNING -> stopRunningForWifi()
+                DownloadWaitList.Change.NONE -> Unit
             }
-        })
+        }
+    }
+
+    private fun stopRunningForWifi() {
+        for (id in downloadQueue.keyIterator().asSequence().toList()) {
+            // what is in line would start on mobile data as soon as there is a free slot
+            if (!downloadQueue[id] && !waitList.isInLine(id)) continue
+            waitList.waitForConnection(id)
+            downloadQueue[id] = false
+        }
+        updateSummary()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -144,29 +165,38 @@ class DownloadService : LifecycleService() {
             ACTION_RESUME_ALL -> resumeAll()
         }
 
-        registerNetworkChangedCallback()
-
         val downloadData = intent?.parcelableExtra<DownloadData>(IntentData.downloadData)
             ?: return START_NOT_STICKY
         val videoId = downloadData.videoId
 
+        videosBeingAdded.incrementAndGet()
         lifecycleScope.launch(coroutineContext) {
-            val streams = loadStreamsInfo(videoId) ?: return@launch
+            try {
+                val streams = loadStreamsInfo(videoId) ?: return@launch
 
-            storeVideoMetadata(videoId, streams)
+                storeVideoMetadata(videoId, streams)
 
-            val downloadItems = streams.toDownloadItems(downloadData)
-            for (downloadItem in downloadItems) {
-                start(downloadItem)
+                val downloadItems = streams.toDownloadItems(downloadData)
+                for (downloadItem in downloadItems) {
+                    start(downloadItem)
+                }
+            } finally {
+                // fork: the service has to stay until the downloads are in the queue, and no longer
+                videosBeingAdded.decrementAndGet()
+                stopServiceIfDone()
             }
         }
 
         return START_NOT_STICKY
     }
 
-    private suspend fun loadStreamsInfo(videoId: String): Streams? {
-        if (cachedStreamsInfo.contains(videoId))
-            return cachedStreamsInfo[videoId]
+    private suspend fun loadStreamsInfo(videoId: String): Streams? =
+        fetchStreamsInfo(videoId)
+            .onFailure { toastFromMainDispatcher(it.localizedMessage.orEmpty()) }
+            .getOrNull()
+
+    private suspend fun fetchStreamsInfo(videoId: String): Result<Streams> {
+        cachedStreamsInfo[videoId]?.let { return Result.success(it) }
 
         val streams = try {
             withContext(Dispatchers.IO) {
@@ -174,12 +204,11 @@ class DownloadService : LifecycleService() {
             }
         } catch (e: Exception) {
             Log.e(TAG(), e.stackTraceToString())
-            toastFromMainDispatcher(e.localizedMessage.orEmpty())
-            return null
+            return Result.failure(e)
         }
 
         cachedStreamsInfo[videoId] = streams
-        return streams
+        return Result.success(streams)
     }
 
     private suspend fun storeVideoMetadata(videoId: String, streams: Streams) {
@@ -265,13 +294,45 @@ class DownloadService : LifecycleService() {
      */
     @SuppressLint("UnsafeOptInUsageError")
     private suspend fun selectFormatAndDownloadFile(item: DownloadItem) {
-        val streams = loadStreamsInfo(item.videoId) ?: return
+        // fork: resumed so soon after a pause that the old job still runs: it may go on by itself,
+        // two jobs writing to the same file would break it
+        while (!activeJobs.add(item.id)) delay(100)
+        try {
+            // paused again in the meantime
+            val isWanted = waitList.isInLine(item.id)
+            downloadQueue[item.id] = isWanted
+            if (item.isFinished) onDownloadEnded(item, true, getNotificationBuilder(item))
+            else if (isWanted) selectFormatAndDownload(item)
+        } finally {
+            activeJobs.remove(item.id)
+        }
+        stopServiceIfDone()
+    }
+
+    /** fork: the download can't even start, because the video or the chosen format didn't load. */
+    private suspend fun onStartFailed(item: DownloadItem, error: Throwable?) {
+        val noConnection = generateSequence(error) { it.cause }.take(8).any { it is IOException }
+        if (noConnection) {
+            waitForConnection(item)
+        } else {
+            toastFromMainDispatcher(error?.localizedMessage ?: getString(R.string.unknown_error))
+            onRefused(item)
+        }
+        onDownloadEnded(item, false, getNotificationBuilder(item))
+        startNextEnqueueDownload()
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private suspend fun selectFormatAndDownload(item: DownloadItem) {
+        val streams = fetchStreamsInfo(item.videoId).getOrElse { return onStartFailed(item, it) }
         if (item.type == FileType.SUBTITLE) {
             // subtitles are always plain files and don't use SABR
-            val subtitle = streams.subtitles.firstOrNull { it.code == item.language } ?: return
+            val subtitle = streams.subtitles.firstOrNull { it.code == item.language }
+                ?: return onStartFailed(item, null)
             downloadFile(item, RawByteStreamDownloadProvider(subtitle.url!!.toHttpUrl()))
         } else {
-            val selectedStream = selectMatchingStream(streams, item) ?: return
+            val selectedStream = selectMatchingStream(streams, item)
+                ?: return onStartFailed(item, null)
             if (selectedStream.url?.startsWith("http") == true) {
                 downloadFile(item, RawByteStreamDownloadProvider(selectedStream.url!!.toHttpUrl()))
             } else {
@@ -298,33 +359,37 @@ class DownloadService : LifecycleService() {
         if (item.path.notExists()) {
             item.path.parent.createDirectories()
             item.path.createFile()
+            item.currentDownloadPositionMillis = null
         }
 
         val sink = item.path.sink(StandardOpenOption.APPEND).buffer()
         var totalRead = item.path.fileSize()
         var numberOfTries = 0
+        var isComplete = false
+        var chunksRead = 0
         while (downloadQueue[item.id] && !item.isFinished) {
             try {
                 when (val result = downloadProvider.downloadNextChunk(item, sink)) {
                     DownloadProgressResult.DownloadComplete -> {
                         setPauseNotification(notificationBuilder, item, true)
                         _downloadFlow.emit(item.id to DownloadStatus.Completed)
-                        downloadQueue[item.id] = false
+                        isComplete = true
                         break
                     }
                     DownloadProgressResult.Failed -> {
-                        if (numberOfTries < MAX_SEGMENT_RETRIES) {
+                        if (numberOfTries < RETRY_DELAYS.size) {
                             // try to download segment again after a short delay
-                            delay(200)
+                            delay(RETRY_DELAYS[numberOfTries])
                             numberOfTries++
                         } else {
-                            setPauseNotification(notificationBuilder, item, false)
-                            pause(item.id)
+                            onRefused(item)
                             break
                         }
                     }
                     is DownloadProgressResult.Progressed -> {
                         numberOfTries = 0
+                        // fork: this link works, so a later refusal may ask for a new one again
+                        if (++chunksRead == CHUNKS_OF_WORKING_LINK) refusedDownloads.remove(item.id)
                         totalRead += result.bytes
                         _downloadFlow.emit(
                             item.id to DownloadStatus.Progress(
@@ -338,24 +403,45 @@ class DownloadService : LifecycleService() {
                 }
             } catch (_: CancellationException) {
                 break
+            } catch (e: IOException) {
+                // fork: no connection, or one that broke off
+                Log.e(this@DownloadService::class.java.name, e.stackTraceToString())
+                when {
+                    e.message.orEmpty().contains("ENOSPC") -> {
+                        toastFromMainThread("${getString(R.string.download)}: ${e.message}")
+                        waitList.hold(item.id)
+                        break
+                    }
+
+                    numberOfTries < RETRY_DELAYS.size && NetworkHelper.isNetworkAvailable(this) -> {
+                        delay(RETRY_DELAYS[numberOfTries])
+                        numberOfTries++
+                    }
+
+                    else -> {
+                        waitForConnection(item)
+                        break
+                    }
+                }
             } catch (e: Exception) {
                 toastFromMainThread("${getString(R.string.download)}: ${e.message}")
                 Log.e(this@DownloadService::class.java.name, e.stackTraceToString())
                 _downloadFlow.emit(item.id to DownloadStatus.Error(e.message.toString(), e))
+                onRefused(item)
                 break
             }
         }
 
         withContext(Dispatchers.IO) {
-            sink.flush()
-            sink.close()
+            runCatching { sink.flush() } // fork: the disk may be full
+            runCatching { sink.close() }
         }
+
+        // fork: the slot is free again
+        onDownloadEnded(item, isComplete || item.isFinished, notificationBuilder)
 
         // start the next download if there are any remaining ones enqueued
         startNextEnqueueDownload()
-
-        // explicitly send a pause event if the user paused the download, although it's not yet finished
-        if (!item.isFinished) pause(item.id)
 
         // if no new download was enqueued (i.e. there's no paused/stopped download left),
         // look if any downloads are still running, and if not, stop the service
@@ -363,15 +449,128 @@ class DownloadService : LifecycleService() {
     }
 
     private suspend fun startNextEnqueueDownload() {
-        for (id in downloadQueue.keyIterator()) {
-            if (downloadQueue[id]) continue
+        for (id in downloadQueue.keyIterator().asSequence().toList()) {
+            if (downloadQueue[id] || !waitList.isInLine(id)) continue
 
             val dbItem = Database.downloadDao().findDownloadItemById(id)
             if (dbItem != null && !dbItem.isFinished) {
-                resume(id)
+                startInFreeSlot(id)
                 return
             }
+            // finished or deleted meanwhile
+            downloadQueue.delete(id)
         }
+    }
+
+    private suspend fun onDownloadEnded(item: DownloadItem, isFinished: Boolean, notification: Builder) {
+        if (isFinished) {
+            downloadQueue.delete(item.id)
+            waitList.release(item.id)
+            refusedDownloads.remove(item.id)
+            return
+        }
+
+        // stopping a download deletes it, together with its notification
+        val isDeleted = Database.downloadDao().findDownloadItemById(item.id) == null
+        if (isDeleted || !downloadQueue.contains(item.id)) return
+        downloadQueue[item.id] = false
+
+        if (waitList.isWaiting(item.id)) {
+            setWaitingNotification(notification, item)
+            _downloadFlow.emit(item.id to DownloadStatus.Waiting)
+        } else {
+            setPauseNotification(notification, item, false)
+            _downloadFlow.emit(item.id to DownloadStatus.Paused)
+        }
+    }
+
+    /**
+     * fork: the connection is gone. The download goes on by itself once there is Wi-Fi, with fresh
+     * stream links, as the old ones expire.
+     */
+    private fun waitForConnection(item: DownloadItem) {
+        cachedStreamsInfo.remove(item.videoId)
+        waitList.waitForConnection(item.id)
+        updateSummary()
+        retryWaitingLater()
+    }
+
+    /** fork: YouTube doesn't give the file. That can be an expired link, so ask for a new one once. */
+    private fun onRefused(item: DownloadItem) {
+        cachedStreamsInfo.remove(item.videoId)
+        // the first time it stays in line, and starts again with the new link
+        if (!refusedDownloads.add(item.id)) waitList.hold(item.id)
+    }
+
+    /**
+     * fork: Wi-Fi that stays up while the internet behind it fails gives no sign when that works
+     * again, so try now and then.
+     */
+    private fun retryWaitingLater() {
+        if (retryJob?.isActive == true) return
+        retryJob = lifecycleScope.launch {
+            while (waitList.hasWaiting()) {
+                delay(WAITING_RETRY_INTERVAL)
+                val isOnWifi = NetworkHelper.isNetworkAvailable(this@DownloadService) &&
+                    !NetworkHelper.isNetworkMetered(this@DownloadService)
+                if (isOnWifi) resumeWaiting()
+            }
+        }
+    }
+
+    /** fork: puts what waited for a connection back in line, and starts what there is place for. */
+    private fun resumeWaiting() {
+        for (id in waitList.waiting()) {
+            waitList.release(id)
+            downloadQueue[id] = false
+        }
+        updateSummary()
+        lifecycleScope.launch(coroutineContext) {
+            while (mayStartNewDownload()) {
+                val running = downloadQueue.valueIterator().asSequence().count { it }
+                startNextEnqueueDownload()
+                if (downloadQueue.valueIterator().asSequence().count { it } == running) break
+            }
+            stopServiceIfDone()
+        }
+    }
+
+    private fun startInFreeSlot(id: Int) {
+        // set right away, so that it doesn't get started twice
+        downloadQueue[id] = true
+        updateSummary()
+        lifecycleScope.launch(coroutineContext) {
+            val item = Database.downloadDao().findDownloadItemById(id)
+            if (item != null) {
+                selectFormatAndDownloadFile(item)
+            } else {
+                downloadQueue.delete(id)
+                stopServiceIfDone()
+            }
+        }
+    }
+
+    /** fork: says it when nothing is downloading, but something still waits. */
+    private fun updateSummary() {
+        val isRunning = downloadQueue.valueIterator().asSequence().any { it }
+        val title = if (!isRunning && waitList.hasWaiting()) R.string.download_waiting else R.string.downloading
+        notificationManager.notify(
+            NotificationId.DOWNLOAD_IN_PROGRESS.id,
+            summaryNotificationBuilder.setContentTitle(getString(title)).build()
+        )
+    }
+
+    private fun setWaitingNotification(notificationBuilder: Builder, item: DownloadItem) {
+        notificationBuilder
+            .setProgress(0, 0, false)
+            .setSmallIcon(R.drawable.ic_pause)
+            .setContentText(getString(R.string.download_waiting))
+            .setOngoing(true)
+            .clearActions()
+            .addAction(getResumeAction(item.id))
+            .addAction(getPauseAction(item.id))
+            .addAction(getStopAction(item.id))
+        notificationManager.notify(item.getNotificationId(), notificationBuilder.build())
     }
 
     private fun updateNotification(
@@ -421,7 +620,9 @@ class DownloadService : LifecycleService() {
             if (mayStartNewDownload()) {
                 selectFormatAndDownloadFile(item)
             } else {
-                pause(item.id)
+                // fork: in line for a free slot, which is not the same as paused by the user
+                downloadQueue[item.id] = false
+                _downloadFlow.emit(item.id to DownloadStatus.Paused)
             }
         }
     }
@@ -441,23 +642,28 @@ class DownloadService : LifecycleService() {
             return
         }
 
-        lifecycleScope.launch(coroutineContext) {
-            val file = Database.downloadDao().findDownloadItemById(id) ?: return@launch
-            selectFormatAndDownloadFile(file)
-        }
+        // fork: the user wants it now, also on mobile data
+        waitList.release(id)
+        refusedDownloads.remove(id)
+        startInFreeSlot(id)
     }
 
     /**
      * Pause downloading job for given [id]. If no downloads are active, stop the service.
      */
     fun pause(id: Int) {
+        val wasWaiting = waitList.isWaiting(id)
+        waitList.hold(id) // fork: it doesn't go on by itself
         downloadQueue[id] = false
 
         lifecycleScope.launch(coroutineContext) {
             _downloadFlow.emit(id to DownloadStatus.Paused)
+            // a running one shows that it's paused when its job ends
+            if (wasWaiting) Database.downloadDao().findDownloadItemById(id)?.let {
+                setPauseNotification(getNotificationBuilder(it), it, false)
+            }
+            stopServiceIfDone()
         }
-
-        stopServiceIfDone()
     }
 
     /**
@@ -475,6 +681,8 @@ class DownloadService : LifecycleService() {
                 if (!downloadQueue.contains(it.id)) {
                     downloadQueue.put(it.id, false)
                 }
+                waitList.release(it.id) // fork
+                refusedDownloads.remove(it.id)
             }
 
             val current = downloadQueue.valueIterator().asSequence().count { it }
@@ -484,12 +692,9 @@ class DownloadService : LifecycleService() {
                 val candidates = incompleteItems.filter { !downloadQueue[it.id] }
                     .take(slotsToFill)
 
-                candidates.forEach { item ->
-                    launch {
-                        selectFormatAndDownloadFile(item)
-                    }
-                }
+                candidates.forEach { item -> startInFreeSlot(item.id) }
             }
+            stopServiceIfDone()
         }
     }
 
@@ -497,12 +702,14 @@ class DownloadService : LifecycleService() {
      * Stop downloading job for given [id]. If no downloads are active, stop the service.
      */
     private fun stop(id: Int) = lifecycleScope.launch(coroutineContext) {
-        downloadQueue[id] = false
+        downloadQueue.delete(id)
+        waitList.release(id)
         _downloadFlow.emit(id to DownloadStatus.Stopped)
 
-        val item = Database.downloadDao().findDownloadItemById(id) ?: return@launch
-        notificationManager.cancel(item.getNotificationId())
-        Database.downloadDao().deleteDownloadItemById(id)
+        Database.downloadDao().findDownloadItemById(id)?.let { item ->
+            notificationManager.cancel(item.getNotificationId())
+            Database.downloadDao().deleteDownloadItemById(id)
+        }
         stopServiceIfDone()
     }
 
@@ -510,7 +717,10 @@ class DownloadService : LifecycleService() {
      * Stop service if no downloads are active
      */
     private fun stopServiceIfDone() {
-        if (downloadQueue.valueIterator().asSequence().none { it }) {
+        val isRunning = downloadQueue.valueIterator().asSequence().any { it }
+        // fork: Android doesn't let the service start again from the background, so it stays while
+        // something waits for a connection
+        if (!isRunning && !waitList.hasWaiting() && videosBeingAdded.get() == 0) {
             ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
             sendBroadcast(Intent(ACTION_SERVICE_STOPPED))
             stopSelf()
@@ -658,7 +868,26 @@ class DownloadService : LifecycleService() {
         return DownloadHelper.getDownloadDir(this, directory) / fileName
     }
 
+    /**
+     * fork: Android gives downloads in the background six hours a day. What isn't done by then is
+     * paused, and not stopping in time would crash the app.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        val ids = downloadQueue.keyIterator().asSequence().toList()
+        ids.forEach {
+            waitList.hold(it)
+            downloadQueue[it] = false
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            ids.mapNotNull { Database.downloadDao().findDownloadItemById(it) }
+                .filter { !it.isFinished }
+                .forEach { setPauseNotification(getNotificationBuilder(it), it, false) }
+            withContext(Dispatchers.Main) { stopServiceIfDone() }
+        }
+    }
+
     override fun onDestroy() {
+        getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(networkCallback)
         downloadQueue.clear()
         IS_DOWNLOAD_RUNNING = false
         sendBroadcast(Intent(ACTION_SERVICE_STOPPED))
@@ -684,7 +913,10 @@ class DownloadService : LifecycleService() {
         const val ACTION_RESUME_ALL =
             "com.github.libretube.services.DownloadService.ACTION_RESUME_ALL"
 
-        private const val MAX_SEGMENT_RETRIES = 3
+        // fork: how long to wait before each next try, when the connection or YouTube fails
+        private val RETRY_DELAYS = listOf(200L, 1_000L, 3_000L, 10_000L, 30_000L)
+        private const val WAITING_RETRY_INTERVAL = 5 * 60_000L
+        private const val CHUNKS_OF_WORKING_LINK = 20
         var IS_DOWNLOAD_RUNNING = false
     }
 }

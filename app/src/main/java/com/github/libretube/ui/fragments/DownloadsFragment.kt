@@ -475,6 +475,12 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
                     resumePauseBtn.setImageResource(R.drawable.ic_download)
                 }
 
+                DownloadStatus.Waiting -> {
+                    downloadOverlay.isVisible = true
+                    resumePauseBtn.setImageResource(R.drawable.ic_download)
+                    fileSize.setText(R.string.download_waiting)
+                }
+
                 DownloadStatus.Completed -> {
                     downloadOverlay.isGone = true
                 }

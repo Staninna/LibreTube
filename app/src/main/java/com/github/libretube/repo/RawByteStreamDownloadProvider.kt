@@ -12,7 +12,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
 import okio.BufferedSink
-import okio.IOException
 import okio.source
 import java.time.Duration
 import kotlin.io.path.fileSize
@@ -35,26 +34,26 @@ class RawByteStreamDownloadProvider(val url: HttpUrl) : DownloadProvider {
         item: DownloadItem,
         sink: BufferedSink,
     ): DownloadProgressResult {
+        // fork: the end of the last chunk may still be in memory, and would be downloaded again
+        withContext(Dispatchers.IO) { sink.flush() }
         val startByteOffset = item.path.fileSize()
         val source =
             startConnection(url, startByteOffset, item.downloadSize) ?: return DownloadProgressResult.Failed
 
-        val sourceByte = source.byteStream().source()
-
         var totalRead = 0L
-        var lastRead = 0L
-        // Check if downloading is still active and read next bytes.
-        while (sourceByte
-                .read(sink.buffer, DownloadHelper.DOWNLOAD_CHUNK_SIZE)
-                .also { lastRead = it } != -1L
-        ) {
-            sink.emit()
-            totalRead += lastRead
-        }
-
         withContext(Dispatchers.IO) {
-            sourceByte.close()
-            source.close()
+            source.use {
+                val sourceByte = it.byteStream().source()
+                var lastRead = 0L
+                // Check if downloading is still active and read next bytes.
+                while (sourceByte
+                        .read(sink.buffer, DownloadHelper.DOWNLOAD_CHUNK_SIZE)
+                        .also { read -> lastRead = read } != -1L
+                ) {
+                    sink.emit()
+                    totalRead += lastRead
+                }
+            }
         }
 
         return if (startByteOffset + totalRead < item.downloadSize) {
@@ -80,27 +79,15 @@ class RawByteStreamDownloadProvider(val url: HttpUrl) : DownloadProvider {
             .build()
 
         return withContext(Dispatchers.IO) {
-            // Retry connecting to server for n times.
-            try {
-                val call = httpClient.newCall(request)
-                val response = call.execute()
-
-                if (response.code == 403) {
-                    response.close()
-                    Log.e(TAG(), "Got HTTP 403 while downloading: ${response.body.string()}")
-                    return@withContext null
-                } else if (response.code !in 200..299) {
-                    response.close()
-                    return@withContext null // TODO: print response.message
-                }
-
-                return@withContext response.body
-            } catch (e: IOException) {
-                Log.e(this.javaClass.name, e.printStackTrace().toString())
-                // TODO: forward error message
-
+            // fork: a failing connection throws, so that the service can tell it from a refusal
+            val response = httpClient.newCall(request).execute()
+            if (response.code !in 200..299) {
+                response.close()
+                Log.e(TAG(), "Got HTTP ${response.code} while downloading")
                 return@withContext null
             }
+
+            return@withContext response.body
         }
     }
 

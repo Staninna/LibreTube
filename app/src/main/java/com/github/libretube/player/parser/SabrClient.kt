@@ -42,6 +42,7 @@ import video_streaming.StreamerContextOuterClass.StreamerContext.SabrContext
 import video_streaming.UmpPartId.UMPPartId
 import video_streaming.VideoPlaybackAbrRequestOuterClass.VideoPlaybackAbrRequest
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.max
 
 class PlaybackRequest(
@@ -332,6 +333,24 @@ class SabrClient private constructor(
         }
     }
 
+
+    /**
+     * fork: returns the segment that starts at [PlaybackRequest.segmentStartTimeMs], for when its
+     * number isn't known. [PlaybackRequest.segment] is ignored.
+     */
+    fun getSegmentAtStartTime(playbackRequest: PlaybackRequest): Segment? = runBlocking {
+        withContext(dispatcher) {
+            media(playbackRequest)
+            val format = initializedFormats[playbackRequest.format.itag] ?: return@withContext null
+            // the sum of the durations before it can be off by a few milliseconds
+            val number = format.downloadedSegments.values
+                .filter { !it.header.isInitSeg }
+                .minByOrNull { abs(it.header.startMs - playbackRequest.segmentStartTimeMs) }
+                ?.takeIf { abs(it.header.startMs - playbackRequest.segmentStartTimeMs) < it.duration / 2 }
+                ?.sequenceNumber ?: return@withContext null
+            format.getSegment(number)
+        }
+    }
 
     /**
      * Extracts the raw media data from the stream.
