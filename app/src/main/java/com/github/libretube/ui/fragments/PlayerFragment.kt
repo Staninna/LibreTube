@@ -323,7 +323,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 root.isVisible = true
                 error.message?.also {
                     errorNoticeMessageText.text = it
+                    binding.titleTextView.text = it // fork: the small player has no other place
                 }
+                updatePlayPauseButton()
                 errorNoticeRetryButton.isVisible =
                     error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
             }
@@ -337,6 +339,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             args: Bundle
         ): ListenableFuture<SessionResult> {
             when (command.customAction) {
+                AbstractPlayerService.ON_PLAYER_NOTICE_CALLBACK -> { // fork
+                    if (_binding != null) showNotice(args.getString(IntentData.playerNotice))
+                }
+
                 AbstractPlayerService.ON_NAVIGATE_VIDEO_ACTION_CALLBACK -> {
                     playerBackgroundBinding.errorNoticeLayout.root.isGone = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
@@ -368,6 +374,18 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
             return super.onCustomCommand(controller, command, args)
         }
+    }
+
+    /** fork: says over the video what the player waits for, there is nothing to press */
+    private fun showNotice(text: String?) {
+        with(playerBackgroundBinding.errorNoticeLayout) {
+            if (text != null) {
+                errorNoticeMessageText.text = text
+                errorNoticeRetryButton.isVisible = false
+            }
+            root.isVisible = text != null
+        }
+        binding.titleTextView.text = text ?: if (::streams.isInitialized) streams.title else ""
     }
 
     private val lockedOrientations = listOf(
@@ -640,7 +658,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText
                         .isVisible = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeRetryButton
-                        .isVisible = true
+                        .isVisible = ::playerController.isInitialized && playerController.playerError != null // fork
                     commonPlayerViewModel.setSheetExpand(true)
                     baseActivity.setPlayerContainerProgress(0f)
                     changeOrientationMode()

@@ -8,10 +8,12 @@ import android.view.KeyEvent
 import androidx.annotation.CallSuper
 import androidx.annotation.OptIn
 import androidx.core.app.ServiceCompat
+import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.os.postDelayed
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -37,16 +39,21 @@ import com.github.libretube.extensions.parcelableExtra
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
+import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
 import com.github.libretube.helpers.WatchPositionHelper
+import com.github.libretube.parcelable.PlayerData
+import com.github.libretube.player.WaitingMediaSource
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
 import com.github.libretube.util.NowPlayingNotification
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlayingQueueMode
+import com.github.libretube.util.QueueStore
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,7 +70,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     lateinit var videoId: String
 
     var isTransitioning = false
-        private set
+        internal set
 
     val handler = Handler(Looper.getMainLooper())
 
@@ -71,6 +78,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     private var sponsorBlockAutoSkip = true
     protected val sponsorBlockConfig = PlayerHelper.getSponsorBlockCategories()
     private var sponsorBlockSegments = listOf<Segment>()
+    private val segmentCheck = Runnable { checkForSegments() }
 
     /**
      * Whether the service should automatically play the next video after the current video finished.
@@ -114,10 +122,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             if (reason == Player.DISCONTINUITY_REASON_SEEK) saveWatchPosition()
         }
 
-        override fun onPlayerError(error: PlaybackException) {
-            // show a toast on errors
-            toastFromMainThread(error.localizedMessage.orEmpty())
-        }
+        override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             super.onPlaybackStateChanged(playbackState)
@@ -141,19 +146,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         args: Bundle
     ): ListenableFuture<SessionResult> {
         when (customCommand.customAction) {
-            START_SERVICE_ACTION -> {
-                PlayingQueue.queueMode =
-                    if (isOfflinePlayer) PlayingQueueMode.OFFLINE else PlayingQueueMode.ONLINE
-
-                CoroutineScope(Dispatchers.IO).launch {
-                    onServiceCreated(args)
-                    withContext(Dispatchers.Main) {
-                        updateNotification()
-                    }
-
-                    if (::videoId.isInitialized) startPlayback()
-                }
-            }
+            START_SERVICE_ACTION -> startSession(args)
 
             STOP_SERVICE_ACTION -> {
                 onDestroy()
@@ -171,6 +164,92 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }
 
         return super.onCustomCommand(session, controller, customCommand, args)
+    }
+
+    protected fun startSession(args: Bundle) {
+        PlayingQueue.queueMode =
+            if (isOfflinePlayer) PlayingQueueMode.OFFLINE else PlayingQueueMode.ONLINE
+
+        CoroutineScope(Dispatchers.IO).launch {
+            onServiceCreated(args)
+            withContext(Dispatchers.Main) {
+                updateNotification()
+            }
+
+            if (::videoId.isInitialized) startPlayback()
+        }
+    }
+
+    /**
+     * fork: the play button in the phone's media controls, or on a headset, after the app was
+     * closed. Gives the saved video; the system then hands it to [resumeSavedQueue].
+     */
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        // also called when play is pressed while a video is still loading, there is nothing to resume then
+        if (isOfflinePlayer || ::videoId.isInitialized) {
+            return Futures.immediateFailedFuture(UnsupportedOperationException())
+        }
+
+        val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        CoroutineScope(Dispatchers.IO).launch {
+            val point = QueueStore.resumePoint()
+            if (point == null) {
+                result.setException(UnsupportedOperationException())
+                return@launch
+            }
+            val metadata = MediaMetadata.Builder()
+                .setTitle(point.item.title)
+                .setArtist(point.item.uploaderName)
+                .setArtworkUri(point.item.thumbnail?.toUri())
+                .setDurationMs(point.item.duration?.times(1000))
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .build()
+            val item = MediaItem.Builder().setMediaId(RESUME_MEDIA_ID).setMediaMetadata(metadata).build()
+            result.set(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, point.positionMs))
+        }
+        return result
+    }
+
+    /** fork: starts the saved queue in the background. [item] shows until the video is loaded. */
+    private fun resumeSavedQueue(item: MediaItem, positionMs: Long) {
+        exoPlayer?.setMediaSource(
+            WaitingMediaSource(item, item.mediaMetadata.durationMs ?: 0L),
+            positionMs
+        )
+        CoroutineScope(Dispatchers.Main).launch {
+            val point = QueueStore.resumePoint() ?: return@launch onDestroy()
+            val args = bundleOf(
+                IntentData.playerData to PlayerData(
+                    videoId = point.videoId,
+                    keepQueue = true,
+                    timestamp = point.positionMs / 1000,
+                    isOffline = point.queue.isOffline
+                ),
+                IntentData.audioOnly to true
+            )
+            if (!point.queue.isOffline) return@launch startSession(args)
+
+            // downloads have a player of their own, this one only leads there
+            BackgroundHelper.startMediaService(
+                applicationContext, OfflinePlayerService::class.java, args
+            ) { offlinePlayer ->
+                handler.postDelayed(HAND_OVER_DELAY_MS) {
+                    offlinePlayer.release()
+                    onDestroy()
+                }
+            }
+        }
+    }
+
+    /** fork: the online player tries to bring the video back instead */
+    protected open fun onPlaybackError(error: PlaybackException) {
+        // show a toast on errors
+        toastFromMainThread(error.localizedMessage.orEmpty())
     }
 
     open fun runPlayerCommand(args: Bundle) {
@@ -287,6 +366,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         // save the position of the previous video before its media item is removed
         saveWatchPosition()
 
+        // fork: taking the old video away below looks like its end, which must not play the next one
+        isTransitioning = true
         sponsorBlockSegments = emptyList()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
@@ -325,7 +406,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      * 100ms using [handler], so it's not needed to schedule it manually.
      */
     private fun checkForSegments() {
-        handler.postDelayed(this::checkForSegments, 100)
+        // fork: only one check at a time, also after a second video
+        handler.removeCallbacks(segmentCheck)
+        handler.postDelayed(segmentCheck, 100)
 
         val (currentSegment, sbSkipOption) = exoPlayer?.getCurrentSegment(
             sponsorBlockSegments,
@@ -405,6 +488,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         session: MediaSession,
         controller: MediaSession.ControllerInfo
     ): ListenableFuture<MediaSession.ConnectionResult> {
+        // fork: the system has to find the service to resume it, which opens it to every app
+        if (controller.packageName != packageName && !controller.isTrusted) {
+            return Futures.immediateFuture(MediaSession.ConnectionResult.reject())
+        }
+
         val defaults = MediaSession.ConnectionResult
             .AcceptedResultBuilder(session, controller)
             .build()
@@ -556,7 +644,12 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 mediaLibrarySession = null
             }
 
-            PlayingQueue.clear()
+            // fork: the other player may already have started with a queue of its own
+            if (isOfflinePlayer == (PlayingQueue.queueMode == PlayingQueueMode.OFFLINE)) {
+                QueueStore.saveNow()
+                PlayingQueue.clear()
+                QueueStore.onPlayerClosed()
+            }
 
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -592,6 +685,19 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             handlePlayerAction(PlayerEvent.Next)
         }
 
+        // fork: only used by the system for the item of `onPlaybackResumption`
+        override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) = resume(mediaItem, startPositionMs)
+        override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) = resume(mediaItem, 0L)
+        override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) =
+            resume(mediaItems.firstOrNull(), 0L)
+
+        override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) =
+            resume(mediaItems.firstOrNull(), startPositionMs)
+
+        private fun resume(item: MediaItem?, positionMs: Long) {
+            if (item?.mediaId == RESUME_MEDIA_ID) resumeSavedQueue(item, positionMs.coerceAtLeast(0L))
+        }
+
         override fun getAvailableCommands(): Player.Commands {
             return super.getAvailableCommands().buildUpon()
                 .addAll(COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_NEXT)
@@ -622,6 +728,13 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             ON_NAVIGATE_VIDEO_ACTION_CALLBACK,
             Bundle.EMPTY
         )
+
+        private const val RESUME_MEDIA_ID = "resume_saved_queue" // fork
+        private const val HAND_OVER_DELAY_MS = 2_000L
+
+        // fork: tells the open player what it is waiting for
+        const val ON_PLAYER_NOTICE_CALLBACK = "on_player_notice_callback"
+        val onPlayerNoticeCommand = SessionCommand(ON_PLAYER_NOTICE_CALLBACK, Bundle.EMPTY)
 
         val onSponsorBlockSegmentsLoadedCommand = SessionCommand(
             ON_SPONSORBLOCK_SEGMENTS_LOADED_CALLBACK,

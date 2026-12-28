@@ -21,12 +21,16 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commit
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.github.libretube.R
 import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.obj.ChapterSegment
+import com.github.libretube.constants.CustomPlaybackException
 import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.FragmentAudioPlayerBinding
 import com.github.libretube.enums.PlayerCommand
@@ -61,6 +65,7 @@ import com.github.libretube.ui.sheets.SleepTimerSheet
 import com.github.libretube.ui.sheets.VideoOptionsBottomSheet
 import com.github.libretube.util.DataSaverMode
 import com.github.libretube.util.PlayingQueue
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -95,6 +100,7 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         BackgroundHelper.startMediaService(
             requireContext(),
             if (isOffline) OfflinePlayerService::class.java else OnlinePlayerService::class.java,
+            controllerListener = noticeListener
         ) {
             if (_binding == null) {
                 it.sendCustomCommand(AbstractPlayerService.stopServiceCommand, Bundle.EMPTY)
@@ -221,6 +227,10 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         }
 
         binding.miniPlayerPause.setOnClickListener {
+            playerController?.togglePlayPauseState()
+        }
+
+        binding.errorNoticeLayout.errorNoticeRetryButton.setOnClickListener {
             playerController?.togglePlayPauseState()
         }
 
@@ -429,6 +439,30 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         handler.postDelayed(this::updateSeekBar, 200)
     }
 
+    /** fork: what the player waits for, sent by the player service */
+    private val noticeListener = object : MediaController.Listener {
+        override fun onCustomCommand(
+            controller: MediaController,
+            command: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            if (command.customAction == AbstractPlayerService.ON_PLAYER_NOTICE_CALLBACK) {
+                showNotice(args.getString(IntentData.playerNotice), canRetry = false)
+            }
+            return super.onCustomCommand(controller, command, args)
+        }
+    }
+
+    /** fork: shows [text] over the artwork and in the small player, or takes it away with null */
+    private fun showNotice(text: String?, canRetry: Boolean) {
+        val binding = _binding ?: return
+        binding.errorNoticeLayout.root.isVisible = text != null
+        binding.errorNoticeLayout.errorNoticeMessageText.text = text
+        binding.errorNoticeLayout.errorNoticeRetryButton.isVisible = canRetry
+        binding.miniPlayerTitle.text = text ?: playerController?.mediaMetadata?.title
+        updatePlayPauseButton()
+    }
+
     private fun updatePlayPauseButton() {
         playerController?.let {
             val binding = _binding ?: return
@@ -446,6 +480,14 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
                 updatePlayPauseButton()
                 isPaused = !isPlaying
+            }
+
+            override fun onPlayerErrorChanged(error: PlaybackException?) {
+                showNotice(
+                    error?.message,
+                    canRetry = error != null &&
+                        error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
+                )
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {

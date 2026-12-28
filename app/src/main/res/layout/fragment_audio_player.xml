@@ -112,6 +112,16 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center" />
 
+            <!-- fork: why the player stopped, or what it waits for -->
+            <include
+                android:id="@+id/error_notice_layout"
+                layout="@layout/player_error_notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layout_marginHorizontal="20dp"
+                android:visibility="gone" />
+
         </FrameLayout>
 
         <LinearLayout

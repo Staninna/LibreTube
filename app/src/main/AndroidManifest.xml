@@ -379,14 +379,18 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- fork: exported with these actions, so that the phone's media controls can go on with
+             the saved queue. The service itself refuses every app that isn't the system. -->
         <service
             android:name=".services.OnlinePlayerService"
             android:enabled="true"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="mediaPlayback">
 
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
 
         </service>
@@ -426,6 +430,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- fork: the play button of the media controls or a headset after the app was closed -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
 

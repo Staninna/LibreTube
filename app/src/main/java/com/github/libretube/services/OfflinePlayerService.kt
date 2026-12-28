@@ -30,6 +30,7 @@ import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.ui.fragments.DownloadTab
 import com.github.libretube.ui.fragments.DownloadsFragmentPage.Companion.sortDownloadList
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.QueueStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,6 +90,8 @@ open class OfflinePlayerService : AbstractPlayerService() {
         } else {
             playerData.videoId
         } ?: return
+
+        if (playerData.keepQueue) QueueStore.restore(videoId) // fork
 
         exoPlayer?.addListener(playerListener)
         trackSelector?.updateParameters {

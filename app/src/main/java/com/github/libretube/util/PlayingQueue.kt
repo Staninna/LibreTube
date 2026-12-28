@@ -70,12 +70,14 @@ object PlayingQueue {
             queue.remove(stream)
             queue.add(stream)
         }
+        QueueStore.onQueueChanged() // fork: the same after each change below
     }
 
     fun addAsNext(streamItem: StreamItem) = synchronized(queue) {
         if (currentStream == streamItem) return
         if (queue.contains(streamItem)) queue.remove(streamItem)
         queue.add(currentIndex() + 1, streamItem)
+        QueueStore.onQueueChanged()
     }
 
     // return the next item, or if repeating enabled and no video left, the first one of the queue
@@ -106,6 +108,7 @@ object PlayingQueue {
         currentStream = streamItem
 
         if (!contains(streamItem)) add(streamItem)
+        QueueStore.onQueueChanged()
     }
 
     fun isNotEmpty() = queue.isNotEmpty()
@@ -133,15 +136,18 @@ object PlayingQueue {
         queue.clear()
 
         queue.addAll(streams)
+        QueueStore.onQueueChanged()
     }
 
     fun remove(index: Int) = synchronized(queue) {
         queue.removeAt(index)
+        QueueStore.onQueueChanged()
         return@synchronized
     }
 
     fun move(from: Int, to: Int) = synchronized(queue) {
         queue.move(from, to)
+        QueueStore.onQueueChanged()
     }
 
     /**

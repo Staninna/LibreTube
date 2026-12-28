@@ -24,23 +24,23 @@ import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.SubscriptionHelper
 import com.github.libretube.api.obj.Segment
 import com.github.libretube.api.obj.Streams
-import com.github.libretube.constants.CustomPlaybackException
 import com.github.libretube.constants.IntentData
 import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.setMetadata
+import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getSubtitleRoleFlags
-import com.github.libretube.obj.StreamType
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.player.SabrMediaSource
 import com.github.libretube.player.manifest.SabrManifest
 import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.util.DeArrowUtil
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.QueueStore
 import com.github.libretube.util.YoutubeHlsPlaylistParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +48,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Loads the selected videos audio in background mode with a notification area.
@@ -65,7 +65,15 @@ open class OnlinePlayerService : AbstractPlayerService() {
     /**
      * The response that gets when called the Api.
      */
-    private var streams: Streams? = null
+    var streams: Streams? = null
+        private set
+
+    /** fork: brings a failing or hanging video back */
+    private val recovery = PlaybackRecovery(this)
+
+    val startsByItself
+        // fork: while casting, the TV plays the video and the phone's player waits
+        get() = (PlayerHelper.playAutomatically && !com.github.libretube.cast.CastManager.isCasting) || isAudioOnlyPlayer
 
     private val scope = CoroutineScope(Dispatchers.Main)
 
@@ -115,8 +123,10 @@ open class OnlinePlayerService : AbstractPlayerService() {
         startTimestampSeconds = playerData.timestamp
 
         if (!playerData.keepQueue) PlayingQueue.clear()
+        else if (PlayingQueue.isEmpty()) QueueStore.restore(videoId) // fork
 
         exoPlayer?.addListener(playerListener)
+        exoPlayer?.addListener(recovery) // fork
         trackSelector?.updateParameters {
             setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
         }
@@ -125,8 +135,27 @@ open class OnlinePlayerService : AbstractPlayerService() {
     override suspend fun startPlayback() {
         super.startPlayback()
 
-        val timestampMs = startTimestampSeconds?.times(1000) ?: 0L
+        val timestampMs = recovery.takeStoppedPosition(videoId)
+            ?: startTimestampSeconds?.times(1000) ?: 0L
         startTimestampSeconds = null
+
+        // fork: also for a video that never loads, otherwise the next one is itself
+        PlayingQueue.getStreams().firstOrNull { it.url?.toID() == videoId }
+            ?.let(PlayingQueue::updateCurrent)
+
+        // fork: a video that doesn't load is tried again
+        loadVideo(timestampMs)?.let { error ->
+            withContext(Dispatchers.Main) { recovery.recover(error, timestampMs) }
+        }
+    }
+
+    /**
+     * Gets the streams of the current video and plays them from [timestampMs].
+     *
+     * fork: returns what went wrong. With [isReload], the player stays paused or playing as it is.
+     */
+    suspend fun loadVideo(timestampMs: Long, isReload: Boolean = false): Throwable? {
+        var failure: Throwable? = null
 
         // stop any previous task for loading video info
         fetchVideoInfoJob?.cancelAndJoin()
@@ -141,34 +170,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     MediaServiceRepository.instance.getStreams(videoId).let {
                         DeArrowUtil.deArrowStreams(it, videoId)
                     }
+                } catch (e: CancellationException) {
+                    throw e // fork: another video was chosen, that is no error
                 } catch (e: Exception) {
                     Log.e(TAG(), e.stackTraceToString())
-
-                    // fork: a plain explanation instead of YouTube's raw error when the IP is blocked
-                    val message = if (com.github.libretube.helpers.isIpBlock(e)) {
-                        getString(
-                            if (com.github.libretube.helpers.NetworkProxy.proxies().isEmpty()) R.string.ip_blocked_no_proxies
-                            else R.string.ip_blocked_all_proxies
-                        )
-                    } else {
-                        e.localizedMessage.orEmpty()
-                    }
-                    val errorCode = when (e) {
-                        is ContentNotAvailableException -> CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
-                        else -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
-                    }
-                    val exception = PlaybackException(
-                        message,
-                        null,
-                        errorCode,
-                        Bundle.EMPTY
-                    )
-
-                    withContext(Dispatchers.Main) {
-                        sessions.forEach { it.setPlaybackException(exception) }
-                        toastFromMainThread(message)
-                    }
-
+                    failure = e
                     return@withContext null
                 }
             } ?: return@launch
@@ -177,7 +183,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 // save the current stream to the queue
                 PlayingQueue.updateCurrent(it)
 
-                if (!PlayingQueue.hasNext()) {
+                if (!PlayingQueue.hasNext() && !isReload) {
                     PlayingQueue.updateQueue(it, playlistId, channelId)
                 }
 
@@ -190,17 +196,20 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 withContext(Dispatchers.Main) { setSponsorBlockSegments(segments) }
             }
 
-            withContext(Dispatchers.Main) {
-                setStreamSource()
-                configurePlayer(timestampMs)
-            }
+            withContext(Dispatchers.Main) { playLoadedVideo(timestampMs, isReload) }
         }
 
         fetchVideoInfoJob?.join()
         fetchVideoInfoJob = null
+        return failure
     }
 
-    private suspend fun configurePlayer(seekToPositionMs: Long) {
+    suspend fun playLoadedVideo(timestampMs: Long, isReload: Boolean) {
+        setStreamSource()
+        configurePlayer(timestampMs, isReload)
+    }
+
+    private suspend fun configurePlayer(seekToPositionMs: Long, isReload: Boolean) {
         // seek to the previous position if available
         if (seekToPositionMs != 0L) {
             exoPlayer?.seekTo(seekToPositionMs)
@@ -219,8 +228,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
         exoPlayer?.apply {
             // automatically start playback when using the audio player
-            // fork: while casting, the TV plays the video and the phone's player waits
-            playWhenReady = (PlayerHelper.playAutomatically && !com.github.libretube.cast.CastManager.isCasting) || isAudioOnlyPlayer
+            if (!isReload) playWhenReady = startsByItself
             prepare()
         }
     }
@@ -236,9 +244,17 @@ open class OnlinePlayerService : AbstractPlayerService() {
     }
 
     override fun navigateVideo(videoId: String) {
+        recovery.onNewVideo(videoId) // fork
         this.streams = null
 
         super.navigateVideo(videoId)
+    }
+
+    override fun onPlaybackError(error: PlaybackException) = recovery.onError(error)
+
+    override fun onDestroy() {
+        recovery.release()
+        super.onDestroy()
     }
 
     /**
@@ -247,15 +263,14 @@ open class OnlinePlayerService : AbstractPlayerService() {
     private fun setStreamSource() {
         val streams = streams ?: return
 
-        when {
-            // SABR
-            // skip SABR for livestreams, as the player impl has no support for it
-            streams.streamType == StreamType.VOD && streams.serverAbrStreamingUrl != null && streams.videoPlaybackUstreamerConfig != null -> {
+        // fork: the conditions of the ways are in `streamingWays`, one that failed isn't used again
+        when (recovery.chooseWay(streams)) {
+            StreamingWay.SABR -> {
                 val sabrMediaSourceFactory = SabrMediaSource.Factory(
                     SabrManifest(videoId, streams)
                 )
                 val mediaItem = createMediaItem(
-                    streams.serverAbrStreamingUrl.toUri(),
+                    streams.serverAbrStreamingUrl!!.toUri(),
                     "application/vnd.yt-ump",
                     streams
                 )
@@ -311,8 +326,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 exoPlayer?.setMediaSource(MergingMediaSource(*mediaSources.toTypedArray()))
                 return
             }
-            // DASH
-            streams.streamType == StreamType.VOD && streams.videoStreams.any { it.url?.startsWith("sabr://") != true } -> {
+            StreamingWay.DASH -> {
                 // only use the dash manifest generated by YT if either it's a livestream or no other source is available
                 val dashUri =
                     if (streams.isLive && !streams.dash.isNullOrBlank()) {
@@ -327,12 +341,12 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 exoPlayer?.setMediaItem(mediaItem)
             }
             // HLS as last fallback
-            streams.hls != null -> {
+            StreamingWay.HLS -> {
                 val hlsMediaSourceFactory = HlsMediaSource.Factory(com.github.libretube.helpers.NetworkProxy.dataSourceFactory(this))
                     .setPlaylistParserFactory(YoutubeHlsPlaylistParser.Factory())
 
                 val mediaItem = createMediaItem(
-                    streams.hls.toUri(),
+                    streams.hls!!.toUri(),
                     MimeTypes.APPLICATION_M3U8,
                     streams
                 )
@@ -342,7 +356,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 return
             }
             // NO STREAM FOUND
-            else -> {
+            null -> {
                 val message = ContextCompat.getString(this, R.string.unknown_error)
                 val exception = PlaybackException(
                     message,

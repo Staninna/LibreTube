@@ -823,7 +823,7 @@ object PlayerHelper {
 
     fun getPlayPauseActionIcon(player: Player) = when {
         player.isPlaying -> R.drawable.ic_pause
-        player.playbackState == Player.STATE_ENDED -> R.drawable.ic_restart
+        player.playbackState == Player.STATE_ENDED || player.playerError != null -> R.drawable.ic_restart
         else -> R.drawable.ic_play
     }
 
