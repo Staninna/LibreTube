@@ -45,6 +45,7 @@ import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
 import com.github.libretube.util.NowPlayingNotification
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlayingQueueMode
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,7 +209,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 val exoPlayer = exoPlayer ?: return
 
                 val captionId = args.getString(PlayerCommand.SET_CAPTION_TRACK.name)
-                val caption = PlayerHelper.getCaptionTracks(exoPlayer).firstOrNull { it.id == captionId }
+                val caption =
+                    PlayerHelper.getCaptionTracks(exoPlayer).firstOrNull { it.id == captionId }
 
                 trackSelector?.updateParameters {
                     val enableCaptions = caption != null
@@ -293,13 +295,6 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         exoPlayer?.clearMediaItems()
         exoPlayer?.prepare()
 
-        sessions.forEach {
-            it.broadcastCustomCommand(
-                onNavigateVideoActionCallbackCommand,
-                Bundle.EMPTY
-            )
-        }
-
         this.videoId = videoId
 
         CoroutineScope(Dispatchers.IO).launch {
@@ -311,10 +306,15 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         sponsorBlockSegments = segments
         if (!PlayerHelper.sponsorBlockEnabled) return
 
-        updatePlaylistMetadata {
-            // JSON-encode as work-around for https://github.com/androidx/media/issues/564
-            val segments = JsonHelper.json.encodeToString(sponsorBlockSegments)
-            setExtras(bundleOf(IntentData.segments to segments))
+        val segmentsBundle = Bundle().apply {
+            putString(
+                IntentData.segments,
+                // JSON-encode as work-around for https://github.com/androidx/media/issues/564
+                JsonHelper.json.encodeToString(segments)
+            )
+        }
+        sessions.forEach {
+            it.broadcastCustomCommand(onSponsorBlockSegmentsLoadedCommand, segmentsBundle)
         }
 
         checkForSegments()
@@ -332,21 +332,15 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             sponsorBlockConfig
         ) ?: return
 
-        if (sbSkipOption in arrayOf(SbSkipOptions.AUTOMATIC, SbSkipOptions.AUTOMATIC_ONCE) && sponsorBlockAutoSkip) {
+        if (sbSkipOption in arrayOf(
+                SbSkipOptions.AUTOMATIC,
+                SbSkipOptions.AUTOMATIC_ONCE
+            ) && sponsorBlockAutoSkip
+        ) {
             exoPlayer?.seekTo(currentSegment.segmentStartAndEnd.second.toLong() * 1000)
             currentSegment.skipped = true
 
             if (PlayerHelper.sponsorBlockNotifications) toastFromMainThread(R.string.segment_skipped)
-        }
-    }
-
-    protected fun updatePlaylistMetadata(updateAction: MediaMetadata.Builder.() -> Unit) {
-        handler.post {
-            exoPlayer?.playlistMetadata = MediaMetadata.Builder()
-                .apply(updateAction)
-                // send a unique timestamp to notify that the metadata changed, even if playing the same video twice
-                .setTrackNumber(System.currentTimeMillis().mod(Int.MAX_VALUE))
-                .build()
         }
     }
 
@@ -407,14 +401,16 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     abstract suspend fun onServiceCreated(args: Bundle)
 
-    override fun onConnect(
+    override fun onConnectAsync(
         session: MediaSession,
         controller: MediaSession.ControllerInfo
-    ): MediaSession.ConnectionResult {
-        val connectionResult = super.onConnect(session, controller)
+    ): ListenableFuture<MediaSession.ConnectionResult> {
+        val defaults = MediaSession.ConnectionResult
+            .AcceptedResultBuilder(session, controller)
+            .build()
 
         val mediaNotificationSessionCommands =
-            connectionResult.availableSessionCommands.buildUpon()
+            defaults.availableSessionCommands.buildUpon()
                 .also { builder ->
                     builder.addSessionCommands(
                         listOf(
@@ -427,15 +423,14 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 }
                 .build()
 
-        val playerCommands = connectionResult.availablePlayerCommands.buildUpon()
+        val playerCommands = defaults.availablePlayerCommands.buildUpon()
             .add(Player.COMMAND_SEEK_TO_NEXT)
             .add(Player.COMMAND_SEEK_TO_PREVIOUS)
             .build()
-
-        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+        return Futures.immediateFuture(MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             .setAvailableSessionCommands(mediaNotificationSessionCommands)
             .setAvailablePlayerCommands(playerCommands)
-            .build()
+            .build())
     }
 
     @OptIn(UnstableApi::class)
@@ -475,8 +470,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     open suspend fun startPlayback() {
         isTransitioning = true
 
-        updatePlaylistMetadata {
-            setExtras(bundleOf(IntentData.videoId to videoId))
+        sessions.forEach {
+            it.broadcastCustomCommand(
+                onNavigateVideoActionCallbackCommand,
+                Bundle().apply { putString(IntentData.videoId, videoId) }
+            )
         }
     }
 
@@ -524,11 +522,19 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         return super.onMediaButtonEvent(session, controllerInfo, intent)
     }
 
+    // on media3@1.11, calling `onDestroy` more than once causes a
+    // java.lang.IllegalStateException: State is 'DESTROYED' and cannot be moved to `CREATED`
+    // , so a lock is used to make sure `super.onDestroy()` is exactly called once.
+    private var isDestroyed = false
     override fun onDestroy() {
+        if (isDestroyed) return
         // save the position before anything is released - the process might be killed right
         // after the service is destroyed (e.g. when the app is swiped away from the recent apps)
         handler.removeCallbacks(watchPositionSaver)
         saveWatchPosition(blocking = true)
+
+        super.onDestroy()
+        isDestroyed = true
 
         // wait for a short time before killing the mediaSession
         // as the playerController must be released before we finish the session
@@ -554,8 +560,6 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
-
-            super.onDestroy()
         }
     }
 
@@ -607,6 +611,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         private const val RUN_PLAYER_COMMAND_ACTION = "run_player_command_action"
         private const val RELOAD_VIDEO_ACTION = "reload_video_action"
         const val ON_NAVIGATE_VIDEO_ACTION_CALLBACK = "on_navigate_video_action_callback"
+        const val ON_SPONSORBLOCK_SEGMENTS_LOADED_CALLBACK =
+            "on_sponsorblock_segments_loaded_callback"
 
         val startServiceCommand = SessionCommand(START_SERVICE_ACTION, Bundle.EMPTY)
         val stopServiceCommand = SessionCommand(STOP_SERVICE_ACTION, Bundle.EMPTY)
@@ -614,6 +620,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         val reloadVideoActionCommand = SessionCommand(RELOAD_VIDEO_ACTION, Bundle.EMPTY)
         val onNavigateVideoActionCallbackCommand = SessionCommand(
             ON_NAVIGATE_VIDEO_ACTION_CALLBACK,
+            Bundle.EMPTY
+        )
+
+        val onSponsorBlockSegmentsLoadedCommand = SessionCommand(
+            ON_SPONSORBLOCK_SEGMENTS_LOADED_CALLBACK,
             Bundle.EMPTY
         )
     }
