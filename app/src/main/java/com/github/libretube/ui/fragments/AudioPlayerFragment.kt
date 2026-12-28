@@ -54,6 +54,7 @@ import com.github.libretube.services.OnlinePlayerService
 import com.github.libretube.ui.activities.AbstractPlayerHostActivity
 import com.github.libretube.ui.extensions.getSystemInsets
 import com.github.libretube.ui.extensions.setOnBackPressed
+import com.github.libretube.ui.extensions.showPlayback
 import com.github.libretube.ui.interfaces.AudioPlayerOptions
 import com.github.libretube.ui.listeners.AudioPlayerThumbnailListener
 import com.github.libretube.ui.models.ChaptersViewModel
@@ -434,6 +435,13 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
             currentPosition / 1000,
             binding.timeBar.valueFrom,
             binding.timeBar.valueTo
+        )
+
+        // fork: flat while nobody sees it, an animation that never ends costs battery
+        binding.timeWave.showPlayback(
+            currentPosition.toLong(),
+            duration,
+            isPlaying = playerController?.isPlaying == true && viewModel.isMiniPlayerVisible.value != true
         )
 
         handler.postDelayed(this::updateSeekBar, 200)

@@ -6,14 +6,17 @@
     android:layout_height="wrap_content"
     android:background="@drawable/rounded_ripple">
 
-    <androidx.cardview.widget.CardView
+    <!-- fork: large round corners that follow the press of the whole row -->
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/thumbnailcard"
+        style="?materialCardViewFilledStyle"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="8dp"
-        app:cardCornerRadius="8dp"
+        android:duplicateParentState="true"
+        app:shapeAppearance="@xml/fork_thumbnail_shape"
         app:layout_constraintDimensionRatio="16:9"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -34,7 +37,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
-                android:layout_margin="5dp"
+                android:layout_margin="10dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="?colorSecondaryContainer"
                 app:cardCornerRadius="8dp"
@@ -60,8 +63,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
-                android:layout_marginEnd="5dp"
-                android:layout_marginBottom="5dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="8dp"
+                app:layout_goneMarginBottom="10dp"
                 app:cardBackgroundColor="@color/duration_background_color"
                 app:cardCornerRadius="8dp"
                 app:cardElevation="0dp"
@@ -79,15 +83,19 @@
 
             </androidx.cardview.widget.CardView>
 
-            <View
+            <com.github.libretube.ui.views.WatchProgressLine
                 android:id="@+id/watch_progress"
-                style="@style/WatchProgress"
-                android:layout_height="5dp"
+                style="@style/ForkWatchProgress"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginBottom="8dp"
                 app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
-    </androidx.cardview.widget.CardView>
+    </com.google.android.material.card.MaterialCardView>
 
 
     <TextView
@@ -100,8 +108,7 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:textAlignment="viewStart"
-        android:textSize="15sp"
-        android:textStyle="bold"
+        android:textAppearance="?textAppearanceTitleMediumEmphasized"
         app:layout_constraintEnd_toEndOf="@+id/thumbnailcard"
         app:layout_constraintStart_toEndOf="@+id/channel_image_container"
         app:layout_constraintTop_toBottomOf="@+id/thumbnailcard"
@@ -115,6 +122,8 @@
         android:maxLines="2"
         android:paddingBottom="16dp"
         android:textAlignment="viewStart"
+        android:textAppearance="?textAppearanceBodyMedium"
+        android:textColor="?colorOnSurfaceVariant"
         app:layout_constraintEnd_toEndOf="@+id/textView_title"
         app:layout_constraintStart_toStartOf="@+id/textView_title"
         app:layout_constraintTop_toBottomOf="@+id/textView_title"
@@ -127,6 +136,7 @@
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
         app:cardCornerRadius="20dp"
+        app:cardElevation="0dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/thumbnailcard">
 

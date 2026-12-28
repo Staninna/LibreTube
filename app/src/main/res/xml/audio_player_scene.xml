@@ -31,11 +31,15 @@
             motion:layout_constraintTop_toTopOf="parent" />
     </ConstraintSet>
 
+    <!-- fork: the small player is a pill that floats above the bottom bar, MiniPlayerPill has its look -->
     <ConstraintSet android:id="@+id/end">
         <Constraint
             android:id="@+id/audio_player_container"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="8dp"
             motion:layout_constraintBottom_toBottomOf="parent"
             motion:layout_constraintEnd_toEndOf="parent"
             motion:layout_constraintHorizontal_bias="0.5"
@@ -46,16 +50,16 @@
             android:id="@+id/audio_player_main"
             android:layout_width="0dp"
             android:layout_height="1dp"
+            android:alpha="0"
             motion:layout_constraintBottom_toBottomOf="parent"
             motion:layout_constraintEnd_toEndOf="parent"
             motion:layout_constraintStart_toStartOf="parent"
             motion:layout_constraintTop_toBottomOf="@+id/main_container" />
         <Constraint
             android:id="@+id/miniPlayerControls"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
             android:alpha="1"
-            android:paddingEnd="16dp"
             android:visibility="visible"
             motion:layout_constraintBottom_toBottomOf="@+id/audio_player_container"
             motion:layout_constraintEnd_toEndOf="@id/audio_player_container"

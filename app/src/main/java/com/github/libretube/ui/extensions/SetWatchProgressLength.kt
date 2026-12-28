@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.helpers.ThemeHelper
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,6 +38,14 @@ fun View.setWatchProgressLength(positionMillis: Long?, duration: Long) {
     val progress = positionMillis?.div(1000)
     if (progress == null || progress == 0L || duration <= 0L) {
         isGone = true
+        return
+    }
+
+    // fork: a wavy line, over the whole width of the thumbnail
+    if (this is LinearProgressIndicator) {
+        max = 1000
+        setProgressCompat((progress * 1000 / duration).toInt().coerceIn(0, 1000), false)
+        isVisible = true
         return
     }
 

@@ -51,18 +51,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:textSize="18sp"
-            android:textStyle="bold"
+            android:textAppearance="?textAppearanceTitleLargeEmphasized"
             android:ellipsize="end"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="16dp"
             android:visibility="gone"
             tools:visibility="visible"
             tools:text="Downloaded Playlist Name"/>
 
-        <androidx.recyclerview.widget.RecyclerView
+        <!-- fork: the last row can scroll above the toolbar -->
+        <com.github.libretube.ui.views.GroupedRecyclerView
             android:id="@+id/downloads_recView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="96dp"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
             android:orientation="vertical" />
 
@@ -78,52 +81,59 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
-            android:layout_width="100dp"
-            android:layout_height="100dp"
+            style="@style/ForkEmptyIcon"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
             android:layout_marginBottom="16dp"
             android:src="@drawable/ic_download" />
 
         <TextView
+            style="@style/ForkEmptyTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="10dp"
-            android:gravity="center"
-            android:text="@string/emptyList"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:layout_marginHorizontal="16dp"
+            android:text="@string/emptyList" />
     </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/delete_all"
-        style="?attr/floatingActionButtonSmallSecondaryStyle"
+    <!-- fork: one toolbar instead of two buttons, deleting everything is in its menu -->
+    <com.google.android.material.floatingtoolbar.FloatingToolbarLayout
+        android:id="@+id/downloads_toolbar"
+        style="@style/Widget.Material3.FloatingToolbar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="8dp"
-        android:contentDescription="@string/delete_all"
-        android:src="@drawable/ic_delete"
-        android:tooltipText="@string/delete"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/shuffle_all"
-        app:layout_constraintEnd_toEndOf="parent"
-        tools:targetApi="o"
-        tools:visibility="visible" />
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/shuffle_all"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
-        android:contentDescription="@string/shuffle"
-        android:src="@drawable/ic_shuffle"
-        android:tooltipText="@string/shuffle"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:targetApi="o"
-        tools:visibility="visible" />
+        app:layout_constraintStart_toStartOf="parent"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/shuffle_all"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:text="@string/shuffle"
+                app:icon="@drawable/ic_shuffle" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/downloads_more"
+                style="?materialIconButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/choice_more"
+                android:tooltipText="@string/choice_more"
+                app:icon="@drawable/ic_three_dots" />
+
+        </LinearLayout>
+
+    </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment"

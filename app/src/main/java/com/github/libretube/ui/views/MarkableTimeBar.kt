@@ -25,7 +25,7 @@ open class MarkableTimeBar(
     private var segments = listOf<Segment>()
     private var length: Int = 0
 
-    private val progressBarHeight = 2f.dpToPx()
+    private val progressBarHeight = 6f.dpToPx() // fork: thicker, the same as bar_height in the layout
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

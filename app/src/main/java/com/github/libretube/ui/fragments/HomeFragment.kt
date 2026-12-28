@@ -19,6 +19,8 @@ import com.github.libretube.constants.PreferenceKeys.HOME_TAB_CONTENT
 import com.github.libretube.databinding.FragmentHomeBinding
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.PlaylistType
+import com.github.libretube.extensions.toID
+import com.github.libretube.helpers.OnlineState
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.activities.SettingsActivity
 import com.github.libretube.ui.adapters.CarouselPlaylist
@@ -27,6 +29,8 @@ import com.github.libretube.ui.adapters.VideoCardsAdapter
 import com.github.libretube.ui.models.HomeViewModel
 import com.github.libretube.ui.models.SubscriptionsViewModel
 import com.github.libretube.ui.models.TrendsViewModel
+import com.github.libretube.ui.views.show
+import com.github.libretube.util.QueueStore
 import com.google.android.material.carousel.CarouselLayoutManager
 import com.google.android.material.carousel.CarouselSnapHelper
 import com.google.android.material.carousel.UncontainedCarouselStrategy
@@ -84,6 +88,21 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             playlists.observe(viewLifecycleOwner, ::showPlaylists)
             continueWatching.observe(viewLifecycleOwner, ::showContinueWatching)
             isLoading.observe(viewLifecycleOwner, ::updateLoading)
+        }
+        subscriptionsViewModel.videoFeed.observe(viewLifecycleOwner) { // fork
+            it?.let(homeViewModel::updateFeed)
+        }
+        // fork: the large card on top, away while a player is open
+        homeViewModel.resumePoint.observe(viewLifecycleOwner) { point ->
+            binding.resumeCard.show(point)
+            showContinueWatching(homeViewModel.continueWatching.value)
+        }
+        QueueStore.changes.observe(viewLifecycleOwner) { homeViewModel.loadResumePoint() }
+
+        OnlineState.observe(viewLifecycleOwner) { isOnline -> // fork
+            // the trending videos are the one part that isn't on the phone
+            if (isOnline && homeViewModel.wasOffline) fetchHomeFeed()
+            homeViewModel.wasOffline = !isOnline
         }
 
         binding.featuredTV.setOnClickListener {
@@ -170,6 +189,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (homeViewModel.loadedSuccessfully.value == false || isTrendingRegionChanged) {
             fetchHomeFeed()
         }
+        subscriptionsViewModel.checkFeed(requireContext()) // fork
     }
 
     override fun onDestroyView() {
@@ -244,8 +264,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private fun showContinueWatching(unwatchedVideos: List<StreamItem>?) {
         if (unwatchedVideos == null) return
 
-        makeVisible(binding.watchingRV, binding.watchingTV)
-        watchingAdapter.submitList(unwatchedVideos)
+        // fork: without the one in the large card
+        val resumeId = homeViewModel.resumePoint.value?.videoId
+        val videos = unwatchedVideos.filter { it.url.orEmpty().toID() != resumeId }
+        binding.watchingRV.isVisible = videos.isNotEmpty()
+        binding.watchingTV.isVisible = videos.isNotEmpty()
+        watchingAdapter.submitList(videos)
     }
 
     private fun updateLoading(isLoading: Boolean) {

@@ -14,6 +14,7 @@ import android.view.ViewGroup.MarginLayoutParams
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.isGone
@@ -319,8 +320,16 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
             binding.resumeAll.isGone = true
         }
 
-        binding.deleteAll.setOnClickListener {
-            showDeleteAllDialog(binding.root.context, adapter)
+        // fork: deleting everything takes a menu, so that no thumb does it by accident
+        binding.downloadsMore.setOnClickListener { button ->
+            PopupMenu(requireContext(), button).apply {
+                menu.add(R.string.delete_all)
+                setOnMenuItemClickListener {
+                    showDeleteAllDialog(binding.root.context, adapter)
+                    true
+                }
+                show()
+            }
         }
 
         binding.shuffleAll.setOnClickListener {
@@ -338,8 +347,8 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
         }
 
         playerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) { isMiniPlayerVisible ->
-            binding.shuffleAll.updateLayoutParams<MarginLayoutParams> {
-                bottomMargin = (if (isMiniPlayerVisible) 64f else 16f).dpToPx()
+            binding.downloadsToolbar.updateLayoutParams<MarginLayoutParams> {
+                bottomMargin = (if (isMiniPlayerVisible) 88f else 16f).dpToPx() // fork: 88, was 64
             }
         }
     }
@@ -403,9 +412,8 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
         }
         binding.downloadsEmpty.isVisible = isEmpty
         binding.downloadsContainer.isGone = isEmpty
-        binding.deleteAll.isGone = isEmpty
+        binding.downloadsToolbar.isGone = isEmpty // fork
         binding.resumeAll.isVisible = hasIncomplete
-        binding.shuffleAll.isGone = isEmpty
     }
 
     private fun showDeleteAllDialog(context: Context, adapter: DownloadsAdapter) {
@@ -566,8 +574,6 @@ class PlaylistDownloadsFragmentPage : Fragment(R.layout.fragment_download_conten
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentDownloadContentBinding.bind(view)
         super.onViewCreated(view, savedInstanceState)
-
-        binding.shuffleAll.isGone = true
 
         var backPressedCallback: OnBackPressedCallback? = null
         backPressedCallback = setOnBackPressed {

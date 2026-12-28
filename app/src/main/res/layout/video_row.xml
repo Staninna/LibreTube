@@ -15,7 +15,8 @@
         android:id="@+id/thumbnail_card"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:cardCornerRadius="8dp"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintDimensionRatio="16:9"
         app:layout_constraintEnd_toStartOf="@+id/guideline"
@@ -59,10 +60,15 @@
 
             </androidx.cardview.widget.CardView>
 
-            <View
+            <com.github.libretube.ui.views.WatchProgressLine
                 android:id="@+id/watch_progress"
-                style="@style/WatchProgress"
+                style="@style/ForkWatchProgress.Row"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
+                android:layout_marginBottom="4dp"
                 app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -75,12 +81,9 @@
             app:layout_constraintTop_toTopOf="parent"
             android:visibility="gone">
 
-            <ProgressBar
+            <com.google.android.material.progressindicator.CircularProgressIndicator
                 android:id="@+id/progressBar"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:indeterminateOnly="false"
-                android:progressDrawable="@drawable/circular_progress"
+                style="@style/ForkDownloadRing"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintLeft_toLeftOf="parent"
                 app:layout_constraintRight_toRightOf="parent"
@@ -91,6 +94,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/ic_download"
+                app:tint="@android:color/white"
                 app:layout_constraintBottom_toBottomOf="@id/progressBar"
                 app:layout_constraintLeft_toLeftOf="@id/progressBar"
                 app:layout_constraintRight_toRightOf="@id/progressBar"
@@ -103,10 +107,12 @@
         android:id="@+id/video_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="12dp"
         android:ellipsize="end"
         android:maxLines="2"
         android:textAlignment="viewStart"
+        android:textAppearance="?textAppearanceBodyLarge"
+        android:textColor="@color/fork_row_text"
         app:layout_constraintEnd_toStartOf="@id/download_badge"
         app:layout_constraintStart_toEndOf="@id/thumbnail_card"
         app:layout_constraintTop_toTopOf="parent" />
@@ -115,8 +121,8 @@
         android:id="@+id/video_info_container"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="2dp"
         app:layout_constraintEnd_toEndOf="@id/download_badge"
         app:layout_constraintStart_toEndOf="@id/thumbnail_card"
         app:layout_constraintTop_toBottomOf="@id/video_title">
@@ -129,7 +135,9 @@
             android:layout_gravity="center_vertical"
             android:ellipsize="end"
             android:maxLines="1"
-            android:layout_marginEnd="6dp" />
+            android:layout_marginEnd="6dp"
+            android:textAppearance="?textAppearanceBodyMedium"
+            android:textColor="?colorOnSurfaceVariant" />
 
         <TextView
             android:visibility="gone"
@@ -140,6 +148,8 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textAlignment="viewEnd"
+            android:textAppearance="?textAppearanceBodySmall"
+            android:textColor="?colorOnSurfaceVariant"
             tools:text="55MB/2050MB"
             tools:visibility="visible" />
 
@@ -162,7 +172,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginHorizontal="8dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_marginTop="6dp"
         android:orientation="horizontal"
         app:layout_constraintStart_toStartOf="@+id/guideline"
@@ -173,6 +183,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:cardCornerRadius="13.5dp"
+            app:cardElevation="0dp"
             android:layout_gravity="center"
             android:layout_marginEnd="10dp">
 
@@ -190,7 +201,9 @@
             android:layout_gravity="center"
             android:ellipsize="end"
             tools:text="Uploader name"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:textAppearance="?textAppearanceBodyMedium"
+            android:textColor="?colorOnSurfaceVariant" />
 
     </LinearLayout>
 

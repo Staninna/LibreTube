@@ -47,8 +47,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/welcome"
+            android:textAppearance="?textAppearanceHeadlineMediumEmphasized"
             android:paddingHorizontal="20dp"
-            android:layout_marginBottom="40dp" />
+            android:layout_marginBottom="24dp" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/sync_type_group"
@@ -87,20 +88,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="12dp">
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:id="@+id/switch_sync_type_warning"
-                android:layout_marginBottom="10dp">
+                android:layout_marginBottom="8dp"
+                app:cardBackgroundColor="?colorSurfaceContainer"
+                app:cardCornerRadius="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:padding="10dp">
+                    android:padding="16dp">
 
                     <ImageView
                         android:layout_width="wrap_content"
@@ -123,6 +126,9 @@
                 android:id="@+id/info_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@drawable/fork_card"
+                android:padding="16dp"
+                android:textAppearance="?textAppearanceBodyLarge"
                 android:text="@string/sync_type_summary_none"
                 android:linksClickable="true"
                 android:autoLink="web" />

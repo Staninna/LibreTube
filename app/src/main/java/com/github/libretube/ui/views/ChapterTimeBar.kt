@@ -26,7 +26,7 @@ class ChapterTimeBar(
     private var chapters = listOf<ChapterSegment>()
     private var length: Int = 0
 
-    private val progressBarHeight = 2f.dpToPx()
+    private val progressBarHeight = 6f.dpToPx() // fork: thicker, the same as bar_height in the layout
     private val chapterBreakWidth = 4f.dpToPx()
     private val eraserPaint = Paint().apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

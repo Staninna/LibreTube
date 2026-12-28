@@ -24,7 +24,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/faq"
-            style="@style/AboutCard">
+            style="@style/AboutCard.First">
 
             <androidx.appcompat.widget.AppCompatTextView
                 style="@style/AboutItem"
@@ -60,7 +60,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/lemmy"
-            style="@style/AboutCard">
+            style="@style/AboutCard.Last">
 
             <androidx.appcompat.widget.AppCompatTextView
                 style="@style/AboutItem"

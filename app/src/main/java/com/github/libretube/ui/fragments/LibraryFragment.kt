@@ -174,7 +174,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
     private fun updateFABMargin(isMiniPlayerVisible: Boolean) {
         // optimize CreatePlaylistFab bottom margin if miniPlayer active
         binding.createPlaylist.updateLayoutParams<MarginLayoutParams> {
-            bottomMargin = (if (isMiniPlayerVisible) 64f else 16f).dpToPx()
+            bottomMargin = (if (isMiniPlayerVisible) 88f else 16f).dpToPx() // fork: 88, was 64
         }
     }
 

@@ -28,7 +28,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="12dp"
+                android:paddingBottom="8dp"
                 android:visibility="gone"
                 tools:visibility="visible">
 
@@ -40,21 +40,17 @@
                     android:layout_marginBottom="5dp"
                     android:maxLines="2"
                     android:ellipsize="end"
-                    android:textSize="27sp"
-                    android:textStyle="bold"
+                    android:textAppearance="?textAppearanceTitleLargeEmphasized"
                     tools:text="Very long text that is going across more than two lines in total"/>
-
-                <com.google.android.material.divider.MaterialDivider
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
 
             </LinearLayout>
 
-            <androidx.recyclerview.widget.RecyclerView
+            <com.github.libretube.ui.views.GroupedRecyclerView
                 android:id="@+id/options_recycler"
                 android:clipToPadding="false"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                app:rowColor="?colorSurfaceContainerHigh" />
 
         </LinearLayout>
 

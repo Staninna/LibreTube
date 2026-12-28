@@ -15,11 +15,16 @@ import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.WatchHistoryStatus
 import com.github.libretube.extensions.runSafely
+import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.updateIfChanged
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.repo.FeedRefresh
 import com.github.libretube.repo.UserDataRepositoryHelper
+import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.QueueStore
+import com.github.libretube.util.ResumePoint
+import com.github.libretube.util.SavedQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -49,7 +54,13 @@ class HomeViewModel : ViewModel() {
     val isLoading: MutableLiveData<Boolean> = MutableLiveData(true)
     val loadedSuccessfully: MutableLiveData<Boolean> = MutableLiveData(false)
 
-    private val sections get() = listOf(trending, feed, bookmarks, playlists, continueWatching)
+    /** fork: the video of the large card on top, null while a player is open */
+    val resumePoint: MutableLiveData<ResumePoint?> = MutableLiveData(null)
+
+    private val sections get() =
+        listOf(trending, feed, bookmarks, playlists, continueWatching, resumePoint)
+
+    var wasOffline = false // fork: load again once the connection is back
 
     private var loadHomeJob: Job? = null
 
@@ -71,6 +82,7 @@ class HomeViewModel : ViewModel() {
                     async { if (visibleItems.contains(PLAYLISTS)) loadPlaylists() },
                     async { if (visibleItems.contains(WATCHING)) loadVideosToContinueWatching() }
                 )
+                updateResumePoint() // fork
                 loadedSuccessfully.value = sections.any { it.value != null }
                 isLoading.value = false
             }
@@ -149,13 +161,41 @@ class HomeViewModel : ViewModel() {
 
     private suspend fun tryLoadFeed(subscriptionsViewModel: SubscriptionsViewModel): List<StreamItem> {
         // use cached feed if available, otherwise load feed from API/database
-        val feed = subscriptionsViewModel.videoFeed.value ?: run {
-            SubscriptionHelper.getFeed(FeedRefresh.Automatically).also {
-                subscriptionsViewModel.videoFeed.postValue(it)
-            }
-        }
+        // fork: only the stored feed, so the home screen doesn't wait for every channel. What the
+        // refresh finds comes in through [updateFeed]
+        val feed = subscriptionsViewModel.videoFeed.value
+            ?: SubscriptionHelper.getFeed(FeedRefresh.Stored)
 
         return DatabaseHelper.filterByStreamTypeAndWatchPosition(feed, hideWatched, showUpcoming)
+    }
+
+    /** fork: from the phone only, YouTube is first asked when the card is tapped */
+    fun loadResumePoint() {
+        viewModelScope.launch { updateResumePoint() }
+    }
+
+    private suspend fun updateResumePoint() {
+        val point = if (PlayingQueue.isEmpty()) QueueStore.resumePoint() ?: lastWatched() else null
+        if (point != resumePoint.value) resumePoint.value = point
+    }
+
+    /** Without a queue from last time, the newest video of the history that isn't finished. */
+    private suspend fun lastWatched(): ResumePoint? {
+        val video = continueWatching.value?.firstOrNull() ?: return null
+        val videoId = video.url.orEmpty().toID()
+        val position = withContext(Dispatchers.IO) { DatabaseHelper.getWatchPosition(videoId) }
+        return ResumePoint(SavedQueue(listOf(video), videoId, isOffline = false), video, position ?: 0L)
+    }
+
+    /** fork: show the newly [fetched] feed, once the home screen itself has loaded. */
+    fun updateFeed(fetched: List<StreamItem>) {
+        if (feed.value == null) return
+        viewModelScope.launch {
+            val visible = withContext(Dispatchers.IO) {
+                DatabaseHelper.filterByStreamTypeAndWatchPosition(fetched, hideWatched, showUpcoming)
+            }
+            feed.updateIfChanged(visible)
+        }
     }
 
     companion object {

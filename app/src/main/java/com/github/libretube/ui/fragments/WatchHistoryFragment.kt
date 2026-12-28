@@ -64,9 +64,9 @@ class WatchHistoryFragment : DynamicLayoutManagerFragment(R.layout.fragment_watc
         )
 
         commonPlayerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) { isMiniPlayerVisible ->
-            _binding?.watchHistoryRecView?.updatePadding(bottom = if (isMiniPlayerVisible) 64f.dpToPx() else 0)
+            _binding?.watchHistoryRecView?.updatePadding(bottom = if (isMiniPlayerVisible) 88f.dpToPx() else 0) // fork: 88, was 64
             _binding?.playAll?.updateLayoutParams<MarginLayoutParams> {
-                bottomMargin = (if (isMiniPlayerVisible) 64f else 16f).dpToPx()
+                bottomMargin = (if (isMiniPlayerVisible) 88f else 16f).dpToPx() // fork: 88, was 64
             }
         }
 

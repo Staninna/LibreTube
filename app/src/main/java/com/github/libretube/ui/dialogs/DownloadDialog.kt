@@ -133,6 +133,16 @@ class DownloadDialog : DialogFragment() {
             it.add(0, getString(R.string.no_subtitle))
         }
 
+        // fork: the buttons only have room for the quality, with the size or the language below it
+        binding.videoSpinner.shortItems = listOf(getString(R.string.no_video)) + videoStreams.map {
+            "${it.quality}\n${Formatter.formatShortFileSize(context, it.contentLength)}"
+        }
+        binding.audioSpinner.shortItems = listOf(getString(R.string.no_audio)) + audioStreams.map {
+            val fileSize = it.contentLength.takeIf { l -> l > 0 }
+                ?.let { l -> Formatter.formatShortFileSize(context, l) }
+            listOfNotNull(it.quality, it.audioTrackLocale ?: fileSize).joinToString("\n")
+        }
+
         restorePreviousSelections(binding, videoStreams, audioStreams, subtitles)
 
         onDownloadConfirm = onDownloadConfirm@{

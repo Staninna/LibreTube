@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: see ChoiceButtons -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    tools:orientation="vertical"
+    tools:parentTag="android.widget.LinearLayout">
+
+    <TextView
+        android:id="@+id/choice_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:textAppearance="?textAppearanceLabelLarge"
+        android:textColor="?colorPrimary"
+        app:drawableTint="?colorPrimary"
+        tools:text="Video" />
+
+    <com.google.android.material.button.MaterialButtonGroup
+        style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/choice1"
+            style="@style/ForkChoiceButton"
+            tools:text="No video" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/choice2"
+            style="@style/ForkChoiceButton"
+            tools:text="1080p" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/choice3"
+            style="@style/ForkChoiceButton"
+            tools:text="720p" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/choice_more"
+            style="@style/ForkChoiceButton"
+            android:checkable="false"
+            android:text="@string/choice_more" />
+
+    </com.google.android.material.button.MaterialButtonGroup>
+
+</merge>

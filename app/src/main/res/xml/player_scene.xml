@@ -42,11 +42,31 @@
         <Constraint android:id="@+id/doubleTapOverlay" />
     </ConstraintSet>
 
+    <!-- fork: the small player is a pill that floats above the bottom bar, MiniPlayerPill has its look -->
     <ConstraintSet android:id="@+id/end">
+        <!-- fork: the page leaves the screen, or it would show around the pill -->
+        <Constraint
+            android:id="@+id/player_scrollView"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            motion:layout_constraintBottom_toBottomOf="parent"
+            motion:layout_constraintEnd_toEndOf="parent"
+            motion:layout_constraintStart_toStartOf="parent"
+            motion:layout_constraintTop_toBottomOf="parent" />
+        <Constraint
+            android:id="@+id/related_container"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            motion:layout_constraintEnd_toEndOf="parent"
+            motion:layout_constraintStart_toEndOf="parent"
+            motion:layout_constraintTop_toTopOf="parent" />
         <Constraint
             android:id="@+id/main_container"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="8dp"
             motion:layout_constraintBottom_toBottomOf="parent"
             motion:layout_constraintEnd_toEndOf="parent"
             motion:layout_constraintHorizontal_bias="0.5"
@@ -55,8 +75,11 @@
             motion:layout_constraintVertical_bias="1.0" />
         <Constraint
             android:id="@+id/player"
-            android:layout_width="100dp"
+            android:layout_width="86dp"
             android:layout_height="0dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
             motion:layout_constraintBottom_toBottomOf="@id/main_container"
             motion:layout_constraintStart_toStartOf="@id/main_container"
             motion:layout_constraintTop_toTopOf="@id/main_container" />
@@ -64,7 +87,7 @@
             android:id="@+id/close_imageView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
+            android:layout_marginEnd="12dp"
             android:alpha="1"
             android:visibility="visible"
             motion:layout_constraintBottom_toBottomOf="@id/main_container"
@@ -74,6 +97,7 @@
             android:id="@+id/play_imageView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
             android:alpha="1"
             android:visibility="visible"
             motion:layout_constraintBottom_toBottomOf="@+id/close_imageView"

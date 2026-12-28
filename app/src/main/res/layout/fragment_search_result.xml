@@ -112,7 +112,7 @@
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 
-        <androidx.recyclerview.widget.RecyclerView
+        <com.github.libretube.ui.views.GroupedRecyclerView
             android:id="@+id/search_recycler"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
@@ -128,19 +128,18 @@
             android:visibility="gone">
 
             <ImageView
-                android:layout_width="100dp"
-                android:layout_height="100dp"
+                style="@style/ForkEmptyIcon"
+                android:layout_width="120dp"
+                android:layout_height="120dp"
                 android:layout_gravity="center"
                 android:layout_marginBottom="16dp"
                 android:src="@drawable/ic_search" />
 
             <TextView
+                style="@style/ForkEmptyTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/no_search_result"
-                android:textAlignment="center"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:text="@string/no_search_result" />
 
         </LinearLayout>
 

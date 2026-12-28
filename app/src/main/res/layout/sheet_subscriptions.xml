@@ -106,10 +106,11 @@
 
             </LinearLayout>
 
-            <androidx.recyclerview.widget.RecyclerView
+            <com.github.libretube.ui.views.GroupedRecyclerView
                 android:id="@+id/channels_recycler"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:rowColor="?colorSurfaceContainerHigh"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
 
         </LinearLayout>

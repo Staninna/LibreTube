@@ -27,76 +27,83 @@
             <com.github.libretube.ui.views.DescriptionLayout
                 android:id="@+id/descriptionLayout"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:animateLayoutChanges="true" />
+                android:layout_height="wrap_content" />
 
-            <HorizontalScrollView
+            <!-- fork: what doesn't fit goes into the menu at the end -->
+            <com.google.android.material.button.MaterialButtonGroup
+                android:id="@+id/optionsLL"
+                style="@style/ForkPlayerActions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingBottom="10dp"
-                android:scrollbars="none">
+                android:layout_marginHorizontal="12dp"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:id="@+id/optionsLL"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_download"
+                    style="?materialButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="2dp">
+                    android:text="@string/download"
+                    app:icon="@drawable/ic_download"
+                    app:layout_overflowIcon="@drawable/ic_download" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_share"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/share"
-                        app:icon="@drawable/ic_share" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_background"
+                    style="?materialButtonTonalStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/audio"
+                    app:icon="@drawable/ic_headphones"
+                    app:layout_overflowIcon="@drawable/ic_headphones" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_download"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/download"
-                        app:icon="@drawable/ic_download" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_save"
+                    style="?materialButtonTonalStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/save"
+                    app:icon="@drawable/ic_save"
+                    app:layout_overflowIcon="@drawable/ic_save" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_save"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/save"
-                        app:icon="@drawable/ic_save" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_share"
+                    style="?materialButtonTonalStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/share"
+                    app:icon="@drawable/ic_share"
+                    app:layout_overflowIcon="@drawable/ic_share" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_background"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/audio"
-                        app:icon="@drawable/ic_headphones" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_pip"
+                    style="?materialButtonTonalStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/pip"
+                    app:icon="@drawable/ic_open"
+                    app:layout_overflowIcon="@drawable/ic_open" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_external_player"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/external_player"
-                        app:icon="@drawable/ic_video" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_screenshot"
+                    style="?materialButtonTonalStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/screenshot"
+                    app:icon="@drawable/ic_copy"
+                    app:layout_overflowIcon="@drawable/ic_copy" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_pip"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/pip"
-                        app:icon="@drawable/ic_open" />
+            </com.google.android.material.button.MaterialButtonGroup>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_screenshot"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/screenshot"
-                        app:icon="@drawable/ic_copy" />
-                </LinearLayout>
-
-            </HorizontalScrollView>
-
-            <LinearLayout
+            <com.github.libretube.ui.views.RowLayout
                 android:id="@+id/player_channel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:layout_marginVertical="10dp"
-                android:background="@drawable/rounded_ripple"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="12dp"
                 android:orientation="horizontal"
-                android:padding="5dp">
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp"
+                app:rowPlace="first">
 
                 <com.google.android.material.imageview.ShapeableImageView
                     android:id="@+id/player_channelImage"
@@ -122,7 +129,8 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textSize="15sp" />
+                        android:textAppearance="?textAppearanceTitleMediumEmphasized"
+                        android:textColor="?colorOnSurface" />
 
                     <TextView
                         android:id="@+id/player_channelSubCount"
@@ -130,7 +138,8 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textSize="11sp"
+                        android:textAppearance="?textAppearanceBodyMedium"
+                        android:textColor="?colorOnSurfaceVariant"
                         tools:text="2.5M subscribers" />
 
                 </LinearLayout>
@@ -140,9 +149,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:text="@string/subscribe"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                    android:text="@string/subscribe" />
+            </com.github.libretube.ui.views.RowLayout>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/alternativeTrendingRec"
@@ -150,18 +158,36 @@
                 android:layout_height="wrap_content"
                 android:visibility="gone" />
 
-            <com.google.android.material.button.MaterialButton
+            <com.github.libretube.ui.views.RowLayout
                 android:id="@+id/comments_toggle"
-                style="@style/PlayerActionsButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="12dp"
-                android:layout_marginVertical="16dp"
-                android:text="@string/comments"
-                android:textAlignment="viewStart"
-                android:textColor="?colorPrimary"
-                app:drawableEndCompat="@drawable/ic_arrow_up_down"
-                app:drawableTint="?colorPrimary" />
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="16dp"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                app:rowPlace="last">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/comments"
+                    android:textAppearance="?textAppearanceTitleMediumEmphasized"
+                    android:textColor="?colorOnSurface"
+                    app:drawableStartCompat="@drawable/ic_comment"
+                    android:drawablePadding="16dp" />
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_arrow_up_down" />
+
+            </com.github.libretube.ui.views.RowLayout>
 
         </LinearLayout>
 
@@ -230,13 +256,10 @@
         app:layout_constraintEnd_toEndOf="@id/main_container"
         app:layout_constraintTop_toTopOf="@id/main_container" />
 
-    <ImageView
+    <com.github.libretube.ui.views.MorphingPlayButton
         android:id="@+id/play_imageView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/ForkMiniPlayButton"
         android:alpha="0"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="8dp"
         android:src="@drawable/ic_play"
         android:tooltipText="@string/tooltip_play"
         android:visibility="gone"

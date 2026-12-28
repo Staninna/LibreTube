@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.widget.LinearLayout
 import androidx.core.text.method.LinkMovementMethodCompat
 import androidx.core.text.parseAsHtml
-import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import com.github.libretube.R
 import com.github.libretube.api.SponsorBlockLabelHelper
@@ -20,6 +19,8 @@ import com.github.libretube.extensions.formatShort
 import com.github.libretube.helpers.ClipboardHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.ui.activities.VideoTagsAdapter
+import com.github.libretube.ui.extensions.revealWithSpring
+import com.github.libretube.ui.extensions.rotateWithSpring
 import com.github.libretube.util.HtmlParser
 import com.github.libretube.util.LinkHandler
 import com.github.libretube.util.TextUtils
@@ -31,6 +32,7 @@ class DescriptionLayout(
 ) : LinearLayout(context, attributeSet) {
     val binding = DescriptionLayoutBinding.inflate(LayoutInflater.from(context), this, true)
     private var streams: Streams? = null
+    private var isExpanded = false // fork: the view itself is still visible while it closes
     var handleLink: (link: String) -> Unit = {}
 
     private val videoTagsAdapter = VideoTagsAdapter()
@@ -112,10 +114,7 @@ class DescriptionLayout(
      * Collapses the description, if it is currently expanded.
      */
     fun collapseDescription() {
-        val isCollapsed = binding.descLinLayout.isGone
-        if (!isCollapsed) {
-            toggleDescription()
-        }
+        if (isExpanded) toggleDescription()
     }
 
     /**
@@ -138,7 +137,8 @@ class DescriptionLayout(
     private fun toggleDescription() {
         val streams = streams ?: return
 
-        val isNewStateExpanded = binding.descLinLayout.isGone
+        val isNewStateExpanded = !isExpanded
+        isExpanded = isNewStateExpanded
         if (!isNewStateExpanded) {
             // show a short version of the view count and date
             val formattedDate = TextUtils.formatRelativeDate(streams.uploaded ?: -1L)
@@ -155,17 +155,12 @@ class DescriptionLayout(
             binding.playerTitle.maxLines = Int.MAX_VALUE
         }
 
-        binding.playerDescriptionArrow.animate()
-            .rotation(if (isNewStateExpanded) 180F else 0F)
-            .setDuration(ANIMATION_DURATION)
-            .start()
-
-        binding.playerDescription.isVisible = isNewStateExpanded
-        binding.descLinLayout.isVisible = isNewStateExpanded
+        // fork: with a spring
+        binding.playerDescriptionArrow.rotateWithSpring(if (isNewStateExpanded) 180F else 0F)
+        binding.descLinLayout.revealWithSpring(isNewStateExpanded)
     }
 
     companion object {
-        private const val ANIMATION_DURATION = 250L
         private const val SB_SPONSOR_CATEGORY = "sponsor_category"
     }
 }

@@ -2,6 +2,7 @@ package com.github.libretube.ui.views
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -45,6 +46,14 @@ class SingleViewTouchableMotionLayout(context: Context, attributeSet: AttributeS
                     .forEach { it.onTransitionCompleted(p0, p1) }
             }
         })
+    }
+
+    private val miniPlayerPill by lazy { MiniPlayerPill(viewToDetectTouch) } // fork
+
+    // fork: the progress moves on while drawing, and not every change of it reaches a listener
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        miniPlayerPill.update(progress)
     }
 
     override fun setTransitionListener(listener: TransitionListener?) {

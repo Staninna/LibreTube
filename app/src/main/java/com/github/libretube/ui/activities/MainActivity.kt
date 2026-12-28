@@ -221,7 +221,18 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         if (binding.bottomNav.menu.children.none { it.itemId == startFragmentId }) deselectBottomBarItems()
 
-        binding.toolbar.title = ThemeHelper.getStyledAppName(this)
+        // fork: each tab under its own name
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            binding.toolbar.title = when (destination.id) {
+                R.id.homeFragment -> getString(R.string.startpage)
+                R.id.trendsFragment -> getString(R.string.trends)
+                R.id.subscriptionsFragment -> getString(R.string.subscriptions)
+                R.id.libraryFragment -> getString(R.string.library)
+                R.id.downloadsFragment -> getString(R.string.downloads)
+                R.id.watchHistoryFragment -> getString(R.string.watch_history)
+                else -> ThemeHelper.getStyledAppName(this)
+            }
+        }
 
         // handle error logs
         PreferenceHelper.getErrorLog().ifBlank { null }?.let {
@@ -710,17 +721,26 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     override fun minimizePlayerContainerLayout() {
-        binding.mainMotionLayout.transitionToEnd()
+        binding.mainMotionLayout.transitionToEnd(::layOutScreenBelow)
     }
 
     override fun maximizePlayerContainerLayout() {
-        binding.mainMotionLayout.transitionToStart()
+        binding.mainMotionLayout.transitionToStart(::layOutScreenBelow)
     }
 
     override fun setPlayerContainerProgress(progress: Float) {
         if (!NavBarHelper.hasTabs()) return
 
         binding.mainMotionLayout.progress = progress
+        if (progress == 0f || progress == 1f) layOutScreenBelow()
+    }
+
+    /**
+     * fork: a MotionLayout drops layout requests while it moves, so the screen below the player
+     * kept room for views that had gone in the meantime.
+     */
+    private fun layOutScreenBelow() {
+        binding.mainMotionLayout.post { binding.mainMotionLayout.requestLayout() }
     }
 
     /**

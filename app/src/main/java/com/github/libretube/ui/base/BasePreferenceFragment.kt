@@ -15,6 +15,7 @@ import com.github.libretube.databinding.DialogTextPreferenceBinding
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.preferences.EditNumberPreference
 import com.github.libretube.ui.preferences.MultiLinePreference
+import com.github.libretube.ui.views.preferenceRows
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -29,6 +30,10 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // fork: the settings of a category are one block of rows
+        setDivider(null)
+        listView.addItemDecoration(preferenceRows())
+
         // add bottom padding to the list, to ensure that the last item is not overlapped by the system bars
         listView.onSystemInsets { v, systemInsets ->
             v.updatePadding(bottom = v.paddingBottom + systemInsets.bottom)

@@ -11,7 +11,7 @@
         android:id="@+id/audio_player_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="?attr/colorSurfaceContainer"
+        android:background="?android:colorBackground"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -64,11 +64,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginHorizontal="20dp"
-                android:layout_marginVertical="10dp"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginVertical="8dp"
                 android:adjustViewBounds="true"
                 android:scaleType="fitCenter"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
+                app:shapeAppearanceOverlay="@style/ForkHeroCorners"
                 tools:src="@tools:sample/backgrounds/scenic" />
 
             <LinearLayout
@@ -135,15 +135,16 @@
                 style="@style/TextViewMarquee"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="24sp" />
+                android:textAppearance="?textAppearanceHeadlineSmallEmphasized" />
 
             <TextView
                 android:id="@+id/uploader"
                 style="@style/TextViewMarquee"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:textSize="18sp" />
+                android:layout_marginTop="4dp"
+                android:textAppearance="?textAppearanceTitleMedium"
+                android:textColor="?colorOnSurfaceVariant" />
 
         </LinearLayout>
 
@@ -162,12 +163,31 @@
                 app:iconGravity="textStart"
                 app:icon="@drawable/ic_prev" />
 
-            <com.google.android.material.slider.Slider
-                android:id="@+id/time_bar"
+            <!-- fork: the slider only shows its handle, the line under it waves while it plays -->
+            <FrameLayout
                 android:layout_width="0dp"
-                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                app:labelBehavior="gone" />
+                android:layout_weight="1">
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/time_wave"
+                    style="@style/ForkPlaybackWave"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginHorizontal="16dp"
+                    android:importantForAccessibility="no" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/time_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:labelBehavior="gone"
+                    app:trackColorActive="@android:color/transparent"
+                    app:trackColorInactive="@android:color/transparent"
+                    app:trackStopIndicatorSize="0dp" />
+
+            </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/next"
@@ -222,7 +242,8 @@
                 app:iconSize="40dp"
                 app:icon="@drawable/ic_rewind_md" />
 
-            <com.google.android.material.button.MaterialButton
+            <!-- fork: its shape changes between play and pause -->
+            <com.github.libretube.ui.views.MorphingPlayMaterialButton
                 android:id="@+id/play_pause"
                 style="?attr/materialIconButtonFilledStyle"
                 android:layout_width="0dp"
@@ -231,7 +252,8 @@
                 android:gravity="center"
                 app:iconGravity="textStart"
                 app:iconSize="55dp"
-                app:icon="@drawable/ic_pause" />
+                app:icon="@drawable/ic_pause"
+                app:shapeAppearance="@xml/fork_play_button_shape" />
 
             <com.google.android.material.button.MaterialButton
                 style="?materialIconButtonFilledStyle"
@@ -314,8 +336,8 @@
 
     <LinearLayout
         android:id="@+id/miniPlayerControls"
-        android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
         android:alpha="0"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@id/audio_player_container"
@@ -323,12 +345,14 @@
         app:layout_constraintStart_toStartOf="@id/audio_player_container"
         app:layout_constraintTop_toTopOf="@id/audio_player_container">
 
-        <ImageView
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/miniPlayerThumbnail"
-            android:layout_width="96dp"
+            android:layout_width="86dp"
             android:layout_height="match_parent"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp" />
+            android:layout_marginVertical="8dp"
+            android:layout_marginStart="12dp"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/ForkSmallThumbnailCorners" />
 
         <TextView
             android:id="@+id/miniPlayerTitle"
@@ -341,13 +365,10 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="15dp" />
 
-        <ImageView
+        <com.github.libretube.ui.views.MorphingPlayButton
             android:id="@+id/miniPlayerPause"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/ForkMiniPlayButton"
             android:layout_gravity="center"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
             android:src="@drawable/ic_pause" />
 
         <ImageView
@@ -355,7 +376,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="12dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/tooltip_close"
             android:padding="8dp"
             android:src="@drawable/ic_close" />
 

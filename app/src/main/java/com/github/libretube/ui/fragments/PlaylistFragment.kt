@@ -111,7 +111,7 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         }
 
         commonPlayerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) {
-            binding.playlistRecView.updatePadding(bottom = if (it) 64f.dpToPx() else 0)
+            binding.playlistRecView.updatePadding(bottom = if (it) 88f.dpToPx() else 0) // fork: 88, was 64
         }
 
         // manually restore the recyclerview state due to https://github.com/material-components/material-components-android/issues/3473

@@ -59,7 +59,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layoutDirection="ltr">
+                android:layout_margin="4dp"
+                android:background="@drawable/fork_player_toolbar"
+                android:layoutDirection="ltr"
+                android:paddingHorizontal="6dp">
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/autoPlay"
@@ -157,12 +160,17 @@
             android:visibility="invisible"
             app:tint="@android:color/white" />
 
-        <ImageButton
+        <!-- fork: its shape changes between play and pause -->
+        <com.github.libretube.ui.views.MorphingPlayButton
             android:id="@+id/playPauseBTN"
-            style="@style/ExoStyledControls.Button.Center.PlayPause"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
             android:layout_marginHorizontal="10dp"
-            android:background="?android:selectableItemBackgroundBorderless"
+            android:contentDescription="@string/tooltip_play"
+            android:padding="16dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_play"
+            app:rowColor="#80000000"
             app:tint="@android:color/white" />
 
         <ImageView
@@ -358,11 +366,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:paddingTop="6dp"
-                app:bar_height="2dp"
+                app:bar_height="6dp"
                 app:played_color="?attr/colorSecondary"
                 app:scrubber_color="?attr/colorSecondary"
-                app:scrubber_dragged_size="16dp"
-                app:scrubber_enabled_size="12dp"
+                app:scrubber_dragged_size="20dp"
+                app:scrubber_enabled_size="16dp"
                 app:touch_target_height="35dp" />
 
         </LinearLayout>

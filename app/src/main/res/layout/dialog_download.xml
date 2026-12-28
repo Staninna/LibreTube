@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- fork: scrolls, the buttons take more room than the dropdown menus did -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
     android:paddingHorizontal="20dp">
 
@@ -37,21 +41,22 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <com.github.libretube.ui.views.DropdownMenu
+    <!-- fork: buttons instead of the dropdown menus -->
+    <com.github.libretube.ui.views.ChoiceButtons
         android:id="@+id/video_spinner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:hint="@string/video"
         app:icon="@drawable/ic_video" />
 
-    <com.github.libretube.ui.views.DropdownMenu
+    <com.github.libretube.ui.views.ChoiceButtons
         android:id="@+id/audio_spinner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:hint="@string/audio"
         app:icon="@drawable/ic_audio" />
 
-    <com.github.libretube.ui.views.DropdownMenu
+    <com.github.libretube.ui.views.ChoiceButtons
         android:id="@+id/subtitle_spinner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -59,3 +64,4 @@
         app:icon="@drawable/ic_caption" />
 
 </LinearLayout>
+</ScrollView>
