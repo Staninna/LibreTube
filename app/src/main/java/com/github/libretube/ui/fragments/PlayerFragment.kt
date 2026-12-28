@@ -98,7 +98,6 @@ import com.github.libretube.services.AbstractPlayerService
 import com.github.libretube.services.OfflinePlayerService
 import com.github.libretube.services.OnlinePlayerService
 import com.github.libretube.ui.activities.AbstractPlayerHostActivity
-import com.github.libretube.ui.activities.NoInternetActivity
 import com.github.libretube.ui.adapters.VideoCardsAdapter
 import com.github.libretube.ui.base.BaseActivity
 import com.github.libretube.ui.dialogs.AddToPlaylistDialog
@@ -548,12 +547,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     private fun attachToPlayerService(playerData: PlayerData, startNewSession: Boolean) {
         val (serviceClass, args) = if (isOffline) {
-            val isNoInternet = activity is NoInternetActivity
-
             OfflinePlayerService::class.java to bundleOf(
                 IntentData.playerData to playerData
-                    .copy(downloadTab = playerData.downloadTab ?: DownloadTab.VIDEO),
-                IntentData.noInternet to isNoInternet
+                    .copy(downloadTab = playerData.downloadTab ?: DownloadTab.VIDEO)
             )
         } else {
             OnlinePlayerService::class.java to bundleOf(

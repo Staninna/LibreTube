@@ -23,7 +23,18 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             app:menu="@menu/action_bar"
-            app:title="@string/app_name" />
+            app:title="@string/app_name"
+            app:titleTextAppearance="?textAppearanceTitleLargeEmphasized" />
+
+        <!-- fork -->
+        <TextView
+            android:id="@+id/offline_notice"
+            style="@style/ForkOfflineNotice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/offline_notice"
+            android:visibility="gone" />
 
     </com.google.android.material.appbar.AppBarLayout>
 

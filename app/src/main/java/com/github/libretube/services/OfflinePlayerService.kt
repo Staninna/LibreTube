@@ -27,8 +27,6 @@ import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.repo.UserDataRepositoryHelper
-import com.github.libretube.ui.activities.MainActivity
-import com.github.libretube.ui.activities.NoInternetActivity
 import com.github.libretube.ui.fragments.DownloadTab
 import com.github.libretube.ui.fragments.DownloadsFragmentPage.Companion.sortDownloadList
 import com.github.libretube.util.PlayingQueue
@@ -44,7 +42,6 @@ import kotlin.io.path.exists
 @OptIn(UnstableApi::class)
 open class OfflinePlayerService : AbstractPlayerService() {
     override val isOfflinePlayer: Boolean = true
-    private var noInternetService: Boolean = false
 
     private var downloadWithItems: DownloadWithItems? = null
     private lateinit var playerData: PlayerData
@@ -75,7 +72,6 @@ open class OfflinePlayerService : AbstractPlayerService() {
         if (args.isEmpty) return
 
         playerData = args.parcelable(IntentData.playerData)!!
-        noInternetService = args.getBoolean(IntentData.noInternet, false)
         isAudioOnlyPlayer = args.getBoolean(IntentData.audioOnly, false)
 
         PlayingQueue.clear()
@@ -99,11 +95,7 @@ open class OfflinePlayerService : AbstractPlayerService() {
             setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
         }
 
-        fillQueue()
-    }
-
-    override fun getIntentActivity(): Class<*> {
-        return if (noInternetService) NoInternetActivity::class.java else MainActivity::class.java
+        if (PlayingQueue.isEmpty() && playerData.downloadTab != null) fillQueue()
     }
 
     /**

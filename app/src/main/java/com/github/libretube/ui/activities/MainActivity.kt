@@ -23,6 +23,7 @@ import androidx.core.view.allViews
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.get
+import androidx.core.view.isGone
 import androidx.core.view.isNotEmpty
 import androidx.core.view.size
 import androidx.core.widget.NestedScrollView
@@ -50,7 +51,7 @@ import com.github.libretube.helpers.ImportHelper
 import com.github.libretube.helpers.IntentHelper
 import com.github.libretube.helpers.NavBarHelper
 import com.github.libretube.helpers.NavigationHelper
-import com.github.libretube.helpers.NetworkHelper
+import com.github.libretube.helpers.OnlineState
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.helpers.ThemeHelper
 import com.github.libretube.obj.ChannelIdentifier
@@ -116,14 +117,6 @@ class MainActivity : AbstractPlayerHostActivity() {
         if (!PreferenceHelper.getBoolean(PreferenceKeys.WELCOME_ACTIVITY_FINISHED, false)) {
             val welcomeIntent = Intent(this, WelcomeActivity::class.java)
             startActivity(welcomeIntent)
-            finish()
-            return
-        }
-
-        // show noInternet Activity if no internet available on app startup
-        if (!NetworkHelper.isNetworkAvailable(this)) {
-            val noInternetIntent = Intent(this, NoInternetActivity::class.java)
-            startActivity(noInternetIntent)
             finish()
             return
         }
@@ -237,6 +230,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
 
         setupSubscriptionsBadge()
+        setupOfflineNotice()
 
         loadIntentData()
 
@@ -321,6 +315,16 @@ class MainActivity : AbstractPlayerHostActivity() {
                     com.google.android.material.R.attr.colorOnPrimary
                 )
             }
+        }
+    }
+
+    /** fork: a line below the title while there is no connection, the app itself just stays open */
+    private fun setupOfflineNotice() {
+        var wasOffline = false
+        OnlineState.observe(this) { isOnline ->
+            binding.offlineNotice.isGone = isOnline
+            if (isOnline && wasOffline) subscriptionsViewModel.checkFeed(this)
+            wasOffline = !isOnline
         }
     }
 

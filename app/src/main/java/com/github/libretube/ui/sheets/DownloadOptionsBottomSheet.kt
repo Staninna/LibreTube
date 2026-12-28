@@ -13,12 +13,10 @@ import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.serializable
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.BackgroundHelper
-import com.github.libretube.helpers.ContextHelper
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.ShareHelper
 import com.github.libretube.obj.ShareData
 import com.github.libretube.parcelable.PlayerData
-import com.github.libretube.ui.activities.NoInternetActivity
 import com.github.libretube.ui.dialogs.DownloadExportDialog
 import com.github.libretube.ui.fragments.DownloadTab
 import com.github.libretube.util.PlayingQueue
@@ -53,12 +51,8 @@ class DownloadOptionsBottomSheet : BaseBottomSheet() {
             DownloadListMenuOption.Share,
             DownloadListMenuOption.Delete,
             DownloadListMenuOption.Export,
+            DownloadListMenuOption.GoToVideo,
         )
-
-        // can't navigate to video while in offline activity
-        if (ContextHelper.tryUnwrapActivity<NoInternetActivity>(requireContext()) == null) {
-            options += DownloadListMenuOption.GoToVideo
-        }
 
         val isSelectedVideoCurrentlyPlaying = PlayingQueue.getCurrent()?.url?.toID() == videoId
         if (!isSelectedVideoCurrentlyPlaying && PlayingQueue.isNotEmpty() && PlayingQueue.queueMode == PlayingQueueMode.OFFLINE) {
