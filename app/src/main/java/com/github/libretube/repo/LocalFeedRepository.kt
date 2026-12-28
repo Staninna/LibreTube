@@ -1,6 +1,7 @@
 package com.github.libretube.repo
 
 import android.util.Log
+import com.github.libretube.LibreTubeApp
 import com.github.libretube.api.SubscriptionHelper
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.api.obj.Subscription
@@ -11,11 +12,15 @@ import com.github.libretube.db.obj.SubscriptionsFeedItem
 import com.github.libretube.enums.ContentFilter
 import com.github.libretube.extensions.parallelMap
 import com.github.libretube.extensions.toID
+import com.github.libretube.helpers.NetworkHelper
 import com.github.libretube.helpers.NewPipeExtractorInstance
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.dialogs.ShareDialog.Companion.YOUTUBE_FRONTEND_URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
@@ -25,6 +30,7 @@ import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -38,17 +44,45 @@ class LocalFeedRepository : FeedRepository {
             if (filter.isEnabled) tab else null
         }.toTypedArray()
 
-    private val durationBetweenAutomaticRefreshes = Duration.ofDays(1)
-
     override suspend fun submitFeedItemChange(feedItem: SubscriptionsFeedItem) {
         DatabaseHolder.Database.feedDao().update(feedItem)
     }
 
     override suspend fun removeChannel(channelId: String) {
         DatabaseHolder.Database.feedDao().delete(channelId)
+        FeedCheck.store(listOf(channelId), emptyList(), everyChannel = false)
     }
 
+    // fork: one refresh at a time, and when to do one by itself, see [FeedCheck]
     override suspend fun getFeed(
+        refresh: FeedRefresh,
+        onProgressUpdate: (FeedProgress) -> Unit
+    ): List<StreamItem> {
+        if (refresh is FeedRefresh.Stored) return storedFeed()
+        if (refresh is FeedRefresh.Automatically) {
+            if (!mayRefreshByItself()) return storedFeed()
+            // what is stored is worth showing while the refresh waits for its turn
+            onProgressUpdate(FeedProgress(0, 0, storedFeed().ifEmpty { null }))
+        }
+
+        return refreshLock.withLock {
+            // the background check may just have done it
+            if (refresh is FeedRefresh.Automatically && !mayRefreshByItself()) storedFeed()
+            else refreshAndGetFeed(refresh, onProgressUpdate)
+        }
+    }
+
+    private suspend fun storedFeed() =
+        DatabaseHolder.Database.feedDao().getAll().map(SubscriptionsFeedItem::toStreamItem)
+
+    private fun mayRefreshByItself(): Boolean {
+        val lastCheck =
+            PreferenceHelper.getLong(PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, 0)
+        return FeedCheck.isDue(System.currentTimeMillis(), lastCheck) &&
+            NetworkHelper.isNetworkAvailable(LibreTubeApp.instance)
+    }
+
+    private suspend fun refreshAndGetFeed(
         refresh: FeedRefresh,
         onProgressUpdate: (FeedProgress) -> Unit
     ): List<StreamItem> {
@@ -63,37 +97,33 @@ class LocalFeedRepository : FeedRepository {
                 DatabaseHolder.Database.feedDao().deleteAllExcept(channelIds)
                 channelIds
             }
-            is FeedRefresh.Automatically -> emptyList()
+            is FeedRefresh.Automatically, FeedRefresh.Stored ->
+                SubscriptionHelper.getSubscriptionChannelIds()
             is FeedRefresh.OnlySome -> refresh.channelIds
         }
 
-        if (refresh is FeedRefresh.Automatically) {
-            val lastRefreshMillis =
-                PreferenceHelper.getLong(PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, 0)
-            val durationSinceLastRefresh = nowMillis - lastRefreshMillis
+        DatabaseHolder.Database.feedDao().cleanUpOlderThan(minimumDateMillis)
+        val failures = refreshFeed(channelIdsToRefresh, minimumDateMillis, onProgressUpdate)
 
-            // only refresh if feed is empty or last refresh was more than a day ago
-            if (durationSinceLastRefresh < durationBetweenAutomaticRefreshes.toMillis()) {
-                val feed = DatabaseHolder.Database.feedDao().getAll()
-                if (feed.isNotEmpty()) {
-                    return feed.map(SubscriptionsFeedItem::toStreamItem)
-                }
-            }
+        val everyChannel = refresh !is FeedRefresh.OnlySome
+        FeedCheck.store(channelIdsToRefresh, failures.keys, everyChannel)
+        val neverSent = failures.values.count(FeedCheck::wasNeverSent)
+        // a refresh of one channel group says nothing about the other channels
+        if (everyChannel && FeedCheck.counts(channelIdsToRefresh.size, neverSent)) {
+            PreferenceHelper.putLong(PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, nowMillis)
         }
 
-        DatabaseHolder.Database.feedDao().cleanUpOlderThan(minimumDateMillis)
-        refreshFeed(channelIdsToRefresh, minimumDateMillis, onProgressUpdate)
-        PreferenceHelper.putLong(PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, nowMillis)
-
-        return DatabaseHolder.Database.feedDao().getAll().map(SubscriptionsFeedItem::toStreamItem)
+        return storedFeed()
     }
 
     private suspend fun refreshFeed(
         channelIds: List<String>,
         minimumDateMillis: Long,
         onProgressUpdate: (FeedProgress) -> Unit
-    ) {
-        if (channelIds.isEmpty()) return
+    ): Map<String, Exception> {
+        // fork: the channels that could not be reached, with the reason
+        val failures = ConcurrentHashMap<String, Exception>()
+        if (channelIds.isEmpty()) return failures
 
         val totalExtractionCount = AtomicInteger()
         val channelExtractionCount = AtomicInteger()
@@ -119,8 +149,11 @@ class LocalFeedRepository : FeedRepository {
                             // increase counter if we had to fully fetch the channel
                             channelExtractionCount.incrementAndGet()
                     }
+                } catch (e: CancellationException) {
+                    throw e // fork: a stopped refresh is no failed channel
                 } catch (e: Exception) {
                     Log.e(channelId, e.stackTraceToString())
+                    failures[channelId] = e
                     null
                 } finally {
                     withContext(Dispatchers.Main) {
@@ -141,6 +174,7 @@ class LocalFeedRepository : FeedRepository {
                 }
             }
         }
+        return failures
     }
 
     private suspend fun getRelatedStreams(
@@ -151,7 +185,8 @@ class LocalFeedRepository : FeedRepository {
         val feedInfo = FeedInfo.getInfo(channelUrl)
         val feedInfoItems = feedInfo.relatedItems.associateBy { it.url.toID() }
 
-        val mostRecentChannelVideo = feedInfo.relatedItems.maxBy {
+        // fork: maxBy threw for a channel without videos, which then counted as unreachable
+        val mostRecentChannelVideo = feedInfo.relatedItems.maxByOrNull {
             it.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0
         } ?: return Pair(null, emptyList())
 
@@ -173,11 +208,15 @@ class LocalFeedRepository : FeedRepository {
             relevantTabs.any { tab.contentFilters.contains(it) }
         }
 
-        val related = relevantInfoTabs.parallelMap { tab ->
+        val tabResults = relevantInfoTabs.parallelMap { tab ->
             runCatching {
                 ChannelTabInfo.getInfo(NewPipeExtractorInstance.extractor, tab).relatedItems
-            }.getOrElse { emptyList() }
-        }.flatten().filterIsInstance<StreamInfoItem>()
+            }
+        }
+        // fork: there is a new video, but no tab could be loaded to get it
+        if (tabResults.isNotEmpty() && tabResults.all { it.isFailure }) tabResults.first().getOrThrow()
+
+        val related = tabResults.map { it.getOrElse { emptyList() } }.flatten().filterIsInstance<StreamInfoItem>()
             .filter {
                 it.contentAvailability in arrayOf(
                     ContentAvailability.AVAILABLE,
@@ -219,5 +258,7 @@ class LocalFeedRepository : FeedRepository {
         val CHANNEL_BATCH_DELAY = (500L..1500L)
 
         private const val MAX_FEED_AGE_DAYS = 30L // 30 days
+
+        private val refreshLock = Mutex() // fork
     }
 }

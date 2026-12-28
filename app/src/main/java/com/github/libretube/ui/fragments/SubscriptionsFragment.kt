@@ -13,7 +13,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
+import com.github.libretube.api.SubscriptionHelper
 import com.github.libretube.api.obj.StreamItem
+import com.github.libretube.api.obj.Subscription
 import com.github.libretube.constants.IntentData
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.databinding.FragmentSubscriptionsBinding
@@ -24,6 +26,7 @@ import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.obj.SelectableOption
 import com.github.libretube.parcelable.PlayerData
+import com.github.libretube.repo.FeedCheck
 import com.github.libretube.repo.FeedRefresh
 import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.ui.adapters.VideoCardsAdapter
@@ -35,8 +38,10 @@ import com.github.libretube.ui.sheets.FilterSortBottomSheet.Companion.FILTER_SOR
 import com.github.libretube.ui.sheets.SubscriptionsBottomSheet
 import com.github.libretube.util.PlayingQueue
 import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_subscriptions) {
@@ -50,6 +55,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         get() = PreferenceHelper.getInt(PreferenceKeys.SELECTED_CHANNEL_GROUP, FILTER_GROUP_ALL)
 
     private var isAppBarFullyExpanded = true
+    private var seenFeedTime = 0L // fork
 
     private var feedAdapter = VideoCardsAdapter()
     private var selectedSortOrder = PreferenceHelper.getInt(PreferenceKeys.FEED_SORT_ORDER, 0)
@@ -98,9 +104,8 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         binding.subRefresh.isEnabled = true
         binding.subProgress.isVisible = true
 
-        if (viewModel.videoFeed.value == null) {
-            viewModel.fetchFeed(requireContext(), FeedRefresh.Automatically)
-        }
+        // fork: the feed is asked for in onResume
+        setupFailedChannels()
 
         // only restore the previous state (i.e. scroll position) the first time the feed is shown
         // any other feed updates are caused by manual refreshing and thus should reset the scroll
@@ -121,9 +126,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
                 PreferenceHelper.updateLastFeedWatchedTime(it, true)
             }
 
-            // ungrouped chip is hidden if the user doesn't use channel groups
-            binding.chipUngrouped.isVisible = !viewModel.groups.value.isNullOrEmpty()
-                    && filterUngroupedStreamItems(feed.orEmpty()).isNotEmpty()
+            updateUngroupedChip()
         }
 
         viewModel.feedProgress.observe(viewLifecycleOwner) { progress ->
@@ -156,7 +159,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
                 when (selectedFilterGroup) {
                     FILTER_GROUP_ALL -> FeedRefresh.All
                     FILTER_GROUP_UNGROUPED -> viewModel.subscriptions.value?.let { subscriptions ->
-                        FeedRefresh.OnlySome(subscriptions.map { it.url.toID() })
+                        FeedRefresh.OnlySome(ungroupedChannelIds(subscriptions))
                     } ?: FeedRefresh.All // fallback if subscriptions weren't loaded yet
                     else -> FeedRefresh.OnlySome(
                         viewModel.groups.value?.getOrNull(selectedFilterGroup)
@@ -174,8 +177,10 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         }
 
         binding.channelGroups.setOnCheckedStateChangeListener { group, _ ->
-            selectedFilterGroup =
-                group.children.indexOfFirst { it.id == group.checkedChipId } - 1 // 0th index is "all" button
+            selectedFilterGroup = when (group.checkedChipId) {
+                R.id.chip_ungrouped -> FILTER_GROUP_UNGROUPED // fork: it is the last chip, not a group
+                else -> group.children.indexOfFirst { it.id == group.checkedChipId } - 1 // 0th index is "all" button
+            }
 
             lifecycleScope.launch {
                 showFeed(restoreScrollState = false)
@@ -281,6 +286,8 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         val binding = _binding ?: return
 
         val groups = viewModel.groups.value.orEmpty()
+        // fork: a group that is gone, or "ungrouped" as older versions stored it
+        if (selectedFilterGroup >= groups.size) selectedFilterGroup = FILTER_GROUP_ALL
 
         binding.chipAll.isChecked = selectedFilterGroup == FILTER_GROUP_ALL
         binding.chipAll.setOnLongClickListener {
@@ -304,8 +311,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
                 isCheckable = true
                 text = group.name
                 setOnLongClickListener {
-                    // the index must be increased by one to skip the "all channels" group button
-                    lifecycleScope.launch { playByGroup(index + 1) }
+                    lifecycleScope.launch { playByGroup(index) }
                     true
                 }
             }
@@ -318,6 +324,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         // only show "ungrouped" chip category if there actually are any ungrouped subscriptions
         // not sure if it's worth loading them here
         binding.channelGroups.addView(binding.chipUngrouped)
+        updateUngroupedChip()
     }
 
     private fun List<StreamItem>.filterByGroup(groupIndex: Int): List<StreamItem> {
@@ -329,6 +336,59 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
             val channelId = it.uploaderUrl.orEmpty().toID()
             group?.channels?.contains(channelId) != false
         }
+    }
+
+    /** fork: subscriptions that are in no group. */
+    private fun ungroupedChannelIds(subscriptions: List<Subscription>): List<String> {
+        val grouped = viewModel.groups.value.orEmpty().flatMap { it.channels }.toSet()
+        return subscriptions.map { it.url.toID() }.filter { it !in grouped }
+    }
+
+    /** fork: the "ungrouped" chip only makes sense for a user with groups and videos outside them. */
+    private fun updateUngroupedChip() {
+        binding.chipUngrouped.isVisible = !viewModel.groups.value.isNullOrEmpty()
+                && filterUngroupedStreamItems(viewModel.videoFeed.value.orEmpty()).isNotEmpty()
+    }
+
+    /** fork: how many channels didn't answer; a tap says which ones and asks them again. */
+    private fun setupFailedChannels() {
+        FeedCheck.failedChannels.observe(viewLifecycleOwner) { failed ->
+            binding.feedFailed.isVisible = failed.isNotEmpty()
+            if (failed.isEmpty()) return@observe
+
+            binding.feedFailed.text =
+                resources.getQuantityString(R.plurals.feed_channels_failed, failed.size, failed.size)
+            binding.feedFailed.setOnClickListener { showFailedChannels(failed) }
+        }
+    }
+
+    private fun showFailedChannels(failed: Set<String>) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val names = withContext(Dispatchers.IO) {
+                runCatching { SubscriptionHelper.getSubscriptions() }.getOrDefault(emptyList())
+            }.filter { it.url.toID() in failed }.map { it.name }
+
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(resources.getQuantityString(R.plurals.feed_channels_failed, failed.size, failed.size))
+                .setItems(names.toTypedArray(), null)
+                .setPositiveButton(R.string.feed_try_again) { _, _ ->
+                    viewModel.fetchFeed(requireContext(), FeedRefresh.OnlySome(failed.toList()))
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // fork: videos that come in while the screen is open are all new, also once the first of
+        // them were on it
+        seenFeedTime = PreferenceHelper.getLastCheckedFeedTime(seenByUser = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.checkFeed(requireContext()) // fork
     }
 
     private fun List<StreamItem>.sortedBySelectedOrder() = when (selectedSortOrder) {
@@ -357,7 +417,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
 
         // add an "all caught up item"
         if (selectedSortOrder == 0) {
-            val lastCheckedFeedTime = PreferenceHelper.getLastCheckedFeedTime(seenByUser = true)
+            val lastCheckedFeedTime = seenFeedTime
             val caughtUpIndex =
                 feed.indexOfFirst { it.uploaded <= lastCheckedFeedTime && !it.isUpcoming }
             if (caughtUpIndex > 0 && !feed[caughtUpIndex - 1].isUpcoming) {

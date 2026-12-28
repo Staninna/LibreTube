@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: activated means that the button says pause -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:state_pressed="true" app:shapeAppearance="@style/ForkPlayButtonCorners.Pressed" />
+    <item android:state_activated="true" app:shapeAppearance="@style/ForkPlayButtonCorners.Pause" />
+    <item app:shapeAppearance="@style/ForkPlayButtonCorners" />
+</selector>

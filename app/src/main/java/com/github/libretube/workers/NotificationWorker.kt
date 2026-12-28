@@ -25,9 +25,11 @@ import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.repo.FeedRefresh
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.ui.views.TimePickerPreference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -91,8 +93,14 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
 
         val lastFeedCheckMillis = PreferenceHelper.getLastCheckedFeedTime(seenByUser = false)
 
+        // fork: the feed is sorted by date, but this must not depend on it
+        val newestUpload = videoFeed.maxOfOrNull { it.uploaded } ?: return true
         // first time notifications are enabled or no new video available
-        if (lastFeedCheckMillis == 0L || videoFeed.none { it.uploaded > lastFeedCheckMillis }) return true
+        if (lastFeedCheckMillis == 0L || newestUpload <= lastFeedCheckMillis) {
+            // fork: the first check sets the start, or nothing would ever be new
+            PreferenceHelper.updateLastFeedWatchedTime(newestUpload, seenByUser = false)
+            return true
+        }
 
         val channelsToIgnore = PreferenceHelper.getIgnorableNotificationChannels()
         val channelGroups = videoFeed.asSequence()
@@ -105,18 +113,23 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
             // group the new streams by the uploader
             .groupBy { it.uploaderUrl!!.toID() }
 
-        // update the last feed check time in order to not show the same notification again
-        PreferenceHelper.updateLastFeedWatchedTime(videoFeed.first().uploaded, seenByUser = false)
-
-        // return if the previous video didn't get found or all the channels have notifications disabled
-        if (channelGroups.isEmpty()) return true
-
-        Log.d(TAG(), "Create notifications for new videos")
+        if (channelGroups.isNotEmpty()) Log.d(TAG(), "Create notifications for new videos")
 
         // create a notification for each new stream
         channelGroups.forEach { (channelId, streams) ->
-            createNotificationsForChannel(channelId, streams)
+            // fork: one channel that goes wrong must not silence the others
+            try {
+                createNotificationsForChannel(channelId, streams)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG(), "no notification for $channelId", e)
+            }
         }
+
+        // update the last feed check time in order to not show the same notification again
+        // fork: only now, so a check that was cut off tells about its videos the next time
+        PreferenceHelper.updateLastFeedWatchedTime(newestUpload, seenByUser = false)
         // return whether the work succeeded
         return true
     }
@@ -139,7 +152,7 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
         val summaryId = group.hashCode()
         val intent = Intent(applicationContext, MainActivity::class.java)
             .setFlags(INTENT_FLAGS)
-            .putExtra(IntentData.channelId, group)
+            .putExtra(IntentData.channelIdentifier, ChannelIdentifier.Id(group))
         val pendingIntent = PendingIntentCompat
             .getActivity(applicationContext, summaryId, intent, FLAG_UPDATE_CURRENT, false)
 
@@ -206,11 +219,7 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
     }
 
     private suspend fun downloadImage(url: String?): Bitmap? {
-        return if (PreferenceHelper.getBoolean(PreferenceKeys.DATA_SAVER_MODE, false)) {
-            ImageHelper.getImage(applicationContext, url)
-        } else {
-            null
-        }
+        return ImageHelper.getNotificationImage(applicationContext, url) // fork
     }
 
     private fun createNotificationBuilder(group: String): NotificationCompat.Builder {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: a big thumbnail, its corners tighten with a spring while pressed -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:state_pressed="true" app:shapeAppearance="@style/ForkThumbnailCorners.Pressed" />
+    <item app:shapeAppearance="@style/ForkThumbnailCorners" />
+</selector>

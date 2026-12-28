@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: the fork's own look, apart from upstream's style.xml to keep syncs easy -->
+<resources>
+
+    <!-- a line of news above a list, tappable -->
+    <style name="ForkFeedNotice" parent="">
+        <item name="android:background">@drawable/fork_notice_bg</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:paddingVertical">8dp</item>
+        <item name="android:textAppearance">?textAppearanceBodyMedium</item>
+        <item name="android:textColor">?colorOnSurfaceVariant</item>
+        <item name="drawableStartCompat">@drawable/ic_exclusive_content</item>
+        <item name="drawableTint">?colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="ForkOfflineNotice" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textAppearance">?textAppearanceLabelLarge</item>
+        <item name="android:textColor">?colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- rows of a list as one connected block: round at its ends, and all around while pressed -->
+    <style name="ForkRowShape">
+        <item name="shapeAppearance">@xml/fork_row_shape</item>
+    </style>
+
+    <style name="ForkRowCorners" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+
+    <style name="ForkRowCorners.Pressed">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ForkRowCorners.Single">
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="ForkRowCorners.First">
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+    </style>
+
+    <style name="ForkRowCorners.Last">
+        <item name="cornerSizeBottomLeft">24dp</item>
+        <item name="cornerSizeBottomRight">24dp</item>
+    </style>
+
+    <style name="ForkThumbnailCorners" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="ForkThumbnailCorners.Pressed">
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ForkSmallThumbnailCorners" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ForkHeroCorners" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="ForkHeroCorners.Pressed">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <!-- a play button: round for play, a rounded square for pause -->
+    <style name="ForkPlayButtonShape">
+        <item name="shapeAppearance">@xml/fork_play_button_shape</item>
+    </style>
+
+    <style name="ForkPlayButtonCorners" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="ForkPlayButtonCorners.Pause">
+        <item name="cornerSize">32%</item>
+    </style>
+
+    <style name="ForkPlayButtonCorners.Pressed">
+        <item name="cornerSize">20%</item>
+    </style>
+
+    <!-- the play button of the small players -->
+    <style name="ForkMiniPlayButton" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="rowColor">?colorPrimary</item>
+        <item name="tint">?colorOnPrimary</item>
+    </style>
+
+    <!-- the first and last of a few rows that a layout puts below each other itself -->
+    <style name="ForkFirstRow" parent="">
+        <item name="shapeAppearance">@xml/fork_row_first</item>
+    </style>
+
+    <style name="ForkLastRow" parent="">
+        <item name="shapeAppearance">@xml/fork_row_last</item>
+    </style>
+
+    <!-- what to do with the open video: connected, and the pressed one takes room from the others -->
+    <style name="ForkPlayerActions" parent="Widget.Material3Expressive.MaterialButtonGroup.Connected">
+        <item name="buttonSizeChange">@xml/m3_button_group_child_size_change</item>
+        <item name="overflowMode">menu</item>
+    </style>
+
+    <!-- one of a few options to pick from, see ChoiceButtons -->
+    <style name="ForkChoiceButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:checkable">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="toggleCheckedStateOnClick">false</item>
+    </style>
+
+    <!-- how far a video was watched, on top of its thumbnail -->
+    <style name="ForkWatchProgress" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy">
+        <item name="android:indeterminate">false</item>
+        <item name="android:visibility">gone</item>
+        <item name="indicatorColor">?colorPrimaryFixedDim</item>
+        <item name="trackColor">@color/duration_background_color</item>
+        <item name="trackThickness">6dp</item>
+        <item name="trackStopIndicatorSize">0dp</item>
+        <item name="waveAmplitude">3dp</item>
+        <item name="waveSpeed">0dp</item>
+        <item name="wavelength">28dp</item>
+    </style>
+
+    <!-- the same on the smaller thumbnail of a row -->
+    <style name="ForkWatchProgress.Row">
+        <item name="trackThickness">4dp</item>
+        <item name="waveAmplitude">2dp</item>
+        <item name="wavelength">20dp</item>
+    </style>
+
+    <!-- how far a download is, around the button that pauses it -->
+    <style name="ForkDownloadRing" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:indeterminate">false</item>
+        <item name="indicatorColor">?colorPrimaryFixedDim</item>
+        <item name="indicatorSize">52dp</item>
+        <item name="trackColor">#4DFFFFFF</item>
+        <item name="trackThickness">4dp</item>
+        <item name="waveSpeed">0dp</item>
+    </style>
+
+    <!-- how far the audio player is, under the handle of its slider -->
+    <style name="ForkPlaybackWave" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy">
+        <item name="android:indeterminate">false</item>
+        <item name="android:max">1000</item>
+        <item name="indicatorTrackGapSize">6dp</item>
+        <item name="trackThickness">6dp</item>
+        <item name="waveAmplitude">0dp</item>
+        <item name="waveSpeed">20dp</item>
+    </style>
+
+    <!-- a list without anything in it -->
+    <style name="ForkEmptyIcon" parent="">
+        <item name="android:background">@drawable/fork_empty_shape</item>
+        <item name="android:padding">36dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="tint">?colorOnPrimaryContainer</item>
+    </style>
+
+    <style name="ForkEmptyTitle" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">?textAppearanceHeadlineSmallEmphasized</item>
+        <item name="android:textColor">?colorOnSurface</item>
+    </style>
+
+    <style name="ForkEmptyText" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">?textAppearanceBodyLarge</item>
+        <item name="android:textColor">?colorOnSurfaceVariant</item>
+    </style>
+
+</resources>

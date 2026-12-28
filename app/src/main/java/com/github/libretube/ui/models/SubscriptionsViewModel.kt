@@ -11,12 +11,16 @@ import com.github.libretube.api.SubscriptionHelper
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.api.obj.Subscription
 import com.github.libretube.db.obj.SubscriptionGroup
+import com.github.libretube.enums.SyncServerType
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.repo.FeedCheck
 import com.github.libretube.repo.FeedProgress
 import com.github.libretube.repo.FeedRefresh
+import com.github.libretube.repo.UserDataRepositoryHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class SubscriptionsViewModel : ViewModel() {
@@ -30,8 +34,33 @@ class SubscriptionsViewModel : ViewModel() {
     val groups = MutableLiveData<List<SubscriptionGroup>>()
     var groupToEdit: SubscriptionGroup? = null
 
+    // fork: the refresh that is running, and whether it asks every channel
+    private var feedJob: Job? = null
+    private var feedJobIsFull = false
+    private var lastPipedFetch = 0L
+
+    /**
+     * fork: called whenever the app or a screen with the feed opens. Shows what the background check
+     * stored meanwhile, and asks YouTube when the last check is too old.
+     */
+    fun checkFeed(context: Context) {
+        // a Piped account has no stored feed, each call here is a request to its server
+        if (PreferenceHelper.getToken().isNotEmpty() &&
+            UserDataRepositoryHelper.syncServerType == SyncServerType.PIPED
+        ) {
+            val now = System.currentTimeMillis()
+            if (videoFeed.value != null && !FeedCheck.isDue(now, lastPipedFetch)) return
+            lastPipedFetch = now
+        }
+        fetchFeed(context, FeedRefresh.Automatically)
+    }
+
     fun fetchFeed(context: Context, refresh: FeedRefresh) {
-        viewModelScope.launch(Dispatchers.IO) {
+        // fork: don't ask every channel twice at the same time
+        if (feedJob?.isActive == true && (feedJobIsFull || refresh is FeedRefresh.Automatically)) return
+        feedJobIsFull = refresh !is FeedRefresh.OnlySome
+
+        feedJob = viewModelScope.launch(Dispatchers.IO) {
             val videoFeed = try {
                 SubscriptionHelper.getFeed(refresh) { feedProgress ->
                     this@SubscriptionsViewModel.feedProgress.postValue(feedProgress)

@@ -121,7 +121,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
 
         val sortOptions = listOf(
             PlayListSortModeBottomSheetItem.MostRecent,
-            PlayListSortModeBottomSheetItem.MostRecent,
+            PlayListSortModeBottomSheetItem.LeastRecent,
             PlayListSortModeBottomSheetItem.Alphabetic,
             PlayListSortModeBottomSheetItem.AlphabeticReversed
         )

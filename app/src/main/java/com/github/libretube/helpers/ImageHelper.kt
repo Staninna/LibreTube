@@ -18,6 +18,7 @@ import coil3.load
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.github.libretube.BuildConfig
@@ -133,6 +134,18 @@ object ImageHelper {
             .data(url)
             .build()
 
+        return imageLoader.execute(request).image?.toBitmap()
+    }
+
+    /** fork: the picture for a notification, or null while the data saver is on. */
+    suspend fun getNotificationImage(context: Context, url: String?): Bitmap? {
+        if (url.isNullOrEmpty() || DataSaverMode.isEnabled(context)) return null
+
+        val request = ImageRequest.Builder(context)
+            .data(url)
+            // the system scales it down, which it can't do with a hardware bitmap
+            .allowHardware(false)
+            .build()
         return imageLoader.execute(request).image?.toBitmap()
     }
 

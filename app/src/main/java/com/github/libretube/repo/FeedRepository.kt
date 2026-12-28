@@ -14,6 +14,7 @@ sealed class FeedRefresh {
     object Automatically: FeedRefresh()
     object All: FeedRefresh()
     class OnlySome(val channelIds: List<String>): FeedRefresh()
+    object Stored: FeedRefresh() // fork: only what is on the phone, never asks YouTube
 }
 
 interface FeedRepository {

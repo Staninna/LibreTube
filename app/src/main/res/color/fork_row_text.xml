@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: the text of a row, which has the primary container behind it while selected -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/colorOnPrimaryContainer" android:state_selected="true" />
+    <item android:color="?attr/colorOnPrimaryContainer" android:state_activated="true" />
+    <item android:color="?attr/colorOnSurface" />
+</selector>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="GroupedRecyclerView">
+        <attr name="rowColor" format="color" />
+    </declare-styleable>
+
+    <declare-styleable name="RowLayout">
+        <attr name="rowColor" />
+        <!-- in the order of RowPlace -->
+        <attr name="rowPlace" format="enum">
+            <enum name="first" value="0" />
+            <enum name="middle" value="1" />
+            <enum name="last" value="2" />
+            <enum name="single" value="3" />
+        </attr>
+    </declare-styleable>
+
+    <item name="fork_row_shape" type="id" />
+    <item name="fork_reveal" type="id" />
+</resources>

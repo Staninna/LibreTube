@@ -42,7 +42,7 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
     fun removeItemById(videoId: String) {
         val index = currentList.indexOfFirst {
             it.url?.toID() == videoId
-        }.takeIf { it > 0 } ?: return
+        }.takeIf { it >= 0 } ?: return
         val updatedList = currentList.toMutableList().also {
             it.removeAt(index)
         }

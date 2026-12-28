@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fork: texts of the fork's own features, apart from upstream's strings.xml to keep syncs easy -->
+<resources>
+    <plurals name="feed_channels_failed">
+        <item quantity="one">%d channel could not be reached</item>
+        <item quantity="other">%d channels could not be reached</item>
+    </plurals>
+    <string name="feed_try_again">Try again</string>
+    <string name="home_next_in_queue">Next in your queue</string>
+    <string name="home_time_left">%s left</string>
+    <plurals name="home_queue_left">
+        <item quantity="one">%d more in the queue</item>
+        <item quantity="other">%d more in the queue</item>
+    </plurals>
+    <string name="feed_empty_text">New videos of the channels you subscribe to show up here.</string>
+    <string name="offline_notice">You are offline</string>
+    <string name="download_waiting">Waiting for Wi-Fi</string>
+    <string name="choice_more">More</string>
+    <string name="player_waiting">No connection. The video goes on when it is back.</string>
+    <string name="player_no_connection">No connection</string>
+    <string name="player_failed">This video keeps failing</string>
+    <string name="player_skipped">Skipped, it keeps failing: %s</string>
+</resources>

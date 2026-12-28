@@ -16,7 +16,6 @@ import androidx.core.content.ContextCompat
 import com.github.libretube.LibreTubeApp.Companion.LIVESTREAM_CHANNEL_NAME
 import com.github.libretube.R
 import com.github.libretube.constants.IntentData
-import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.extensions.TAG
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.LiveStreamReminder
@@ -118,11 +117,7 @@ class LiveStreamReminderReceiver : BroadcastReceiver() {
 
         val titleRes = if (isLive) R.string.livestream_started else R.string.stream_now_available
         // same rule as the new streams notifications for loading thumbnails
-        val thumbnail = if (PreferenceHelper.getBoolean(PreferenceKeys.DATA_SAVER_MODE, false)) {
-            ImageHelper.getImage(context, reminder.thumbnail)
-        } else {
-            null
-        }
+        val thumbnail = ImageHelper.getNotificationImage(context, reminder.thumbnail)
 
         val builder = NotificationCompat.Builder(context, LIVESTREAM_CHANNEL_NAME)
             .setSmallIcon(R.drawable.ic_launcher_lockscreen)
