@@ -141,6 +141,9 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        env:
+          # The app compares it with the latest release when it looks for an update.
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
           chmod +x gradlew
           # The configuration cache is a speed-up that some plugins break; not needed for releases.

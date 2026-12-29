@@ -38,6 +38,8 @@ android {
         versionName = "32.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "app_name", "LibreTube")
+        // fork: the release this build is, for the update check. Only release.yml knows its number
+        buildConfigField("String", "RELEASE_TAG", "\"${System.getenv("RELEASE_TAG") ?: "v$versionName"}\"")
     }
 
     ksp {

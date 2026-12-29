@@ -19,7 +19,7 @@ class MainSettings : BasePreferenceFragment() {
         setPreferencesFromResource(R.xml.settings, rootKey)
 
         val update = findPreference<Preference>("update")
-        update?.summary = "v${BuildConfig.VERSION_NAME}"
+        update?.summary = BuildConfig.RELEASE_TAG // fork: with the fork's number
 
         // check app update manually
         update?.setOnPreferenceClickListener {

@@ -18,14 +18,11 @@ import java.util.Locale
 
 class UpdateChecker(private val context: Context) {
     suspend fun checkUpdate(isManualCheck: Boolean = false) {
-        val currentAppVersion = BuildConfig.VERSION_NAME.filter { it.isDigit() }.toInt()
-
         try {
             val response = RetrofitInstance.externalApi.getLatestRelease()
-            // version would be in the format "0.21.1"
-            val update = response.name.filter { it.isDigit() }.toInt()
 
-            if (currentAppVersion != update) {
+            // fork: a release is named after its tag, such as "v32.1-fork.18"
+            if (response.name != BuildConfig.RELEASE_TAG) {
                 withContext(Dispatchers.Main) {
                     showUpdateAvailableDialog(response.body, response.htmlUrl)
                 }
