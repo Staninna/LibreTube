@@ -44,8 +44,16 @@ class SingleViewTouchableMotionLayout(context: Context, attributeSet: AttributeS
             override fun onTransitionCompleted(p0: MotionLayout?, p1: Int) {
                 transitionListenerList.filterNotNull()
                     .forEach { it.onTransitionCompleted(p0, p1) }
+                post { requestLayout() } // fork
             }
         })
+    }
+
+    // fork: a MotionLayout drops layout requests while it moves. A video that opened from
+    // picture-in-picture kept the size of the small window.
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        post { requestLayout() }
     }
 
     private val miniPlayerPill by lazy { MiniPlayerPill(viewToDetectTouch) } // fork

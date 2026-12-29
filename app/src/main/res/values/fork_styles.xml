@@ -12,7 +12,7 @@
         <item name="android:paddingVertical">8dp</item>
         <item name="android:textAppearance">?textAppearanceBodyMedium</item>
         <item name="android:textColor">?colorOnSurfaceVariant</item>
-        <item name="drawableStartCompat">@drawable/ic_exclusive_content</item>
+        <item name="drawableStartCompat">@drawable/ic_info</item>
         <item name="drawableTint">?colorOnSurfaceVariant</item>
     </style>
 
@@ -128,6 +128,11 @@
         <item name="android:maxLines">2</item>
         <item name="android:paddingStart">8dp</item>
         <item name="android:paddingEnd">8dp</item>
+        <!-- room for a second line with the size -->
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
         <item name="toggleCheckedStateOnClick">false</item>
     </style>
 
