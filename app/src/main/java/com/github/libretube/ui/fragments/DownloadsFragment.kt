@@ -491,6 +491,10 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
 
                 DownloadStatus.Completed -> {
                     downloadOverlay.isGone = true
+                    // fork: like the adapter shows a finished download
+                    if (!progressBar.isIndeterminate) {
+                        fileSize.text = progressBar.max.formatAsFileSize()
+                    }
                 }
 
                 DownloadStatus.Stopped -> Unit

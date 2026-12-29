@@ -725,11 +725,17 @@ class DownloadService : LifecycleService() {
         val isRunning = downloadQueue.valueIterator().asSequence().any { it }
         // fork: Android doesn't let the service start again from the background, so it stays while
         // something waits for a connection
-        if (!isRunning && !waitList.hasWaiting() && videosBeingAdded.get() == 0) {
-            ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
-            sendBroadcast(Intent(ACTION_SERVICE_STOPPED))
-            stopSelf()
+        val isAdding = videosBeingAdded.get() > 0
+        // the job of a paused download still has to say that it stopped
+        if (!isRunning && !waitList.hasWaiting() && !isAdding && activeJobs.isEmpty()) {
+            stopService()
         }
+    }
+
+    private fun stopService() {
+        ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
+        sendBroadcast(Intent(ACTION_SERVICE_STOPPED))
+        stopSelf()
     }
 
     private fun selectMatchingStream(streams: Streams, item: DownloadItem): PipedStream? {
@@ -887,7 +893,8 @@ class DownloadService : LifecycleService() {
             ids.mapNotNull { Database.downloadDao().findDownloadItemById(it) }
                 .filter { !it.isFinished }
                 .forEach { setPauseNotification(getNotificationBuilder(it), it, false) }
-            withContext(Dispatchers.Main) { stopServiceIfDone() }
+            // now, Android gives it only a few seconds
+            withContext(Dispatchers.Main) { stopService() }
         }
     }
 
