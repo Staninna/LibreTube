@@ -614,8 +614,13 @@ class DownloadService : LifecycleService() {
             FileType.SUBTITLE -> getDownloadPath(DownloadHelper.SUBTITLE_DIR, item.fileName)
         }.apply { deleteIfExists() }.createFile()
 
+        videosBeingAdded.incrementAndGet() // fork: until the download is in the queue
         lifecycleScope.launch(coroutineContext) {
-            item.id = Database.downloadDao().insertDownloadItem(item).toInt()
+            try {
+                item.id = Database.downloadDao().insertDownloadItem(item).toInt()
+            } finally {
+                videosBeingAdded.decrementAndGet()
+            }
 
             if (mayStartNewDownload()) {
                 selectFormatAndDownloadFile(item)
