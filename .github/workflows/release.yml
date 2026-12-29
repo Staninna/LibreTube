@@ -64,7 +64,8 @@ jobs:
 
     env:
       JAVA_VERSION: ${{ vars.RELEASE_JAVA_VERSION || '21' }}
-      GRADLE_TASKS: ${{ vars.RELEASE_GRADLE_TASKS || ':app:assembleRelease' }}
+      # A failing unit test stops the release.
+      GRADLE_TASKS: ${{ vars.RELEASE_GRADLE_TASKS || ':app:testDebugUnitTest :app:assembleRelease' }}
       APK_GLOB: ${{ vars.RELEASE_APK_GLOB || 'app/build/outputs/apk/release/*.apk' }}
 
     steps:
