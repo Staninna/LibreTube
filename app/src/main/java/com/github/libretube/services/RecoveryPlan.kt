@@ -1,5 +1,14 @@
 package com.github.libretube.services
 
+import org.schabi.newpipe.extractor.exceptions.ParsingException
+
+/**
+ * fork: whether Google sent its "Sorry..." page instead of an answer, as it does to an address
+ * that asked too much. NewPipe only says that it got a web page.
+ */
+fun isBlockPage(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(8)
+    .any { it is ParsingException && it.message.orEmpty().startsWith("Got HTML document") }
+
 /**
  * fork: what to do about a video that doesn't play, or stopped playing.
  *

@@ -3,7 +3,12 @@ package com.github.libretube.services
 import com.github.libretube.services.RecoveryPlan.Cause
 import com.github.libretube.services.RecoveryPlan.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ParsingException
+import java.io.IOException
 
 class RecoveryPlanTest {
     private val plan = RecoveryPlan()
@@ -36,6 +41,24 @@ class RecoveryPlanTest {
     @Test
     fun `a blocked phone keeps the queue`() {
         assertEquals(Step.STOP, fail(next = "b", cause = Cause.BLOCKED))
+    }
+
+    @Test
+    fun `a web page instead of an answer is a block`() {
+        val page = ParsingException(
+            "Got HTML document, expected JSON response (latest url was: " +
+                "\"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false\")"
+        )
+        assertTrue(isBlockPage(page))
+        assertTrue(isBlockPage(IOException("wrapped", page)))
+    }
+
+    @Test
+    fun `other errors are not a block page`() {
+        assertFalse(isBlockPage(ParsingException("JSON response is too short")))
+        assertFalse(isBlockPage(ParsingException("Could not get name", IOException("timeout"))))
+        assertFalse(isBlockPage(ContentNotAvailableException("Video unavailable")))
+        assertFalse(isBlockPage(IOException("Got HTML document")))
     }
 
     @Test

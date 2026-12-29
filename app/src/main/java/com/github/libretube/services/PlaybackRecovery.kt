@@ -189,7 +189,7 @@ class PlaybackRecovery(private val service: OnlinePlayerService) : Player.Listen
     private suspend fun causeOf(error: Throwable): Cause {
         val causes = generateSequence(error) { it.cause }.take(8)
         return when {
-            isIpBlock(error) -> Cause.BLOCKED
+            isIpBlock(error) || isBlockPage(error) -> Cause.BLOCKED
             causes.any { it is ContentNotAvailableException } -> Cause.UNAVAILABLE
             !ConnectionCheck.canReachYouTube(service) -> Cause.NO_CONNECTION
             else -> Cause.FAILED
@@ -240,6 +240,8 @@ class PlaybackRecovery(private val service: OnlinePlayerService) : Player.Listen
                 if (NetworkProxy.proxies().isEmpty()) R.string.ip_blocked_no_proxies
                 else R.string.ip_blocked_all_proxies
             )
+            // the proxies don't take turns for this one, so it says nothing about them
+            isBlockPage(error) -> service.getString(R.string.ip_blocked_no_proxies)
             // the player's own errors only say "Source error"
             error is PlaybackException || error is StalledException || messageRes != R.string.player_failed ->
                 service.getString(messageRes)
