@@ -3,6 +3,7 @@ package com.github.libretube.services
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.view.KeyEvent
 import androidx.annotation.CallSuper
@@ -614,6 +615,15 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     // java.lang.IllegalStateException: State is 'DESTROYED' and cannot be moved to `CREATED`
     // , so a lock is used to make sure `super.onDestroy()` is exactly called once.
     private var isDestroyed = false
+
+    // fork: opened again right after it closed. Without a binder BackgroundHelper tries again
+    // shortly after, and then gets a new service
+    override fun onBind(intent: Intent?): IBinder? =
+        if (isDestroyed) null else super.onBind(intent)
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
+        if (isDestroyed) START_NOT_STICKY else super.onStartCommand(intent, flags, startId)
+
     override fun onDestroy() {
         if (isDestroyed) return
         // save the position before anything is released - the process might be killed right

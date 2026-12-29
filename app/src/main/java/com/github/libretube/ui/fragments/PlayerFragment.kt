@@ -344,11 +344,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 }
 
                 AbstractPlayerService.ON_NAVIGATE_VIDEO_ACTION_CALLBACK -> {
-                    playerBackgroundBinding.errorNoticeLayout.root.isGone = true
-                    playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
-                    toggleVideoInfoVisibility(false)
-                    disableController()
-                    binding.titleTextView.text = ""
+                    // fork: this can still arrive after the page was closed, which crashed the app
+                    if (_binding != null) {
+                        playerBackgroundBinding.errorNoticeLayout.root.isGone = true
+                        playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
+                        toggleVideoInfoVisibility(false)
+                        disableController()
+                        binding.titleTextView.text = ""
+                    }
 
                     args.getString(IntentData.videoId)!!.let {
                         videoId = it
