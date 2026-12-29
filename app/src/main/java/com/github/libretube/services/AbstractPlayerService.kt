@@ -584,31 +584,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         intent: Intent
     ): Boolean {
         val event: KeyEvent = intent.parcelableExtra(Intent.EXTRA_KEY_EVENT) ?: return false
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                handlePlayerAction(PlayerEvent.Next)
-                return true
-            }
-
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                handlePlayerAction(PlayerEvent.Prev)
-                return true
-            }
-
-            KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                handlePlayerAction(PlayerEvent.Rewind)
-            }
-
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                handlePlayerAction(PlayerEvent.Forward)
-            }
-
-            KeyEvent.KEYCODE_MEDIA_STOP -> {
-                handlePlayerAction(PlayerEvent.Stop)
-            }
-        }
-
-        return super.onMediaButtonEvent(session, controllerInfo, intent)
+        // fork: one press does one thing. Media3 gets none of its events, or it acts as well
+        val action = mediaKeyAction(event.keyCode)
+            ?: return super.onMediaButtonEvent(session, controllerInfo, intent)
+        if (startsMediaKeyPress(event.action, event.repeatCount)) handlePlayerAction(action)
+        return true
     }
 
     // on media3@1.11, calling `onDestroy` more than once causes a
